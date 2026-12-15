@@ -45,6 +45,7 @@ All full explanations, diagrams, code walkthroughs, verification outputs, and tr
 | **[Day 1 — Session Memory & Redis Basics](docs/day1-session-memory.md)** | Stateless LLMs, scaling out vs. sticky sessions, User ID / Token / Thread ID, JSON serialisation, `LPUSH` + `reverse()` vs. `RPUSH`, and `redis_demo.ipynb` walkthrough (12 diagrams). |
 | **[Day 2 — Storage Choices & Hopscotch Architecture](docs/day2-storage-and-architecture.md)** | Redis vs. PostgreSQL comparison, tiered memory architecture, sale-day two-store design, rate limiting & caching, Hopscotch design principles, request lifecycle, and given components (`config.py`, `tools.py`, `api.py`, `app.py`, `surge.py`). |
 | **[Day 2 — Hopscotch Build Guide (Steps 1–6)](docs/day2-hopscotch-build-guide.md)** | Step-by-step walkthrough of `auth.py`, `memory.py` (chat history & chat list), `graph.py` (LangGraph memory nodes), 3-terminal demo checklist, `surge.py` 10-parent concurrency test, troubleshooting, and version scope. |
+| **[Project Status & Verification Log](docs/STATUS.md)** | Live status tracker across Day 1, Day 2, verification results (`check_setup.py`, module tests, `surge.py 10`), local Windows setup notes, and next roadmap items. |
 
 ---
 
