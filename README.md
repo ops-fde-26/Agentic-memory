@@ -226,6 +226,17 @@ then reverse()
 
 `RPUSH` appends to the tail instead, keeping natural chronological order and fetching the latest 5 with negative indices (`LRANGE key -5 -1`). Either convention works on its own, as long as you never mix `LPUSH` and `RPUSH` on the same key.
 
+### Code walkthrough: `redis_demo.ipynb`
+
+`day 1/memory-1-session-1/redis_demo.ipynb` implements the full Redis round trip in six steps:
+
+1. **Load `.env` and connect (Cells 0–3).** `load_dotenv(override=True)` reads `OPEN_ROUTER_API_KEY` and `REDIS_URL` (overwriting any stale empty env vars in the kernel). `Redis.from_url(os.environ["REDIS_URL"], decode_responses=True)` opens the connection and returns Python strings instead of raw bytes; `redis_client.ping()` verifies it returns `True`.
+2. **Serialise messages to JSON (Cells 5–7).** `json.dumps(message_to_dict(msg))` turns each `HumanMessage` / `AIMessage` into a JSON string with `"type"` and `"data"` fields so Redis can store it as text.
+3. **Push into a Redis list (Cell 9).** `redis_client.delete("user_id:session_id")` resets the demo key, then `lpush` pushes `human_json` followed by `ai_json` to the head of the list — leaving `[ai_json, human_json]` in Redis.
+4. **Read everything back (Cell 12).** `redis_client.lrange("user_id:session_id", 0, -1)` fetches the full list from head (`0`) to tail (`-1`), newest first.
+5. **Deserialise and reverse (Cells 13–15).** `[json.loads(item) for item in stored_json]` parses the JSON strings back to dicts, `messages_from_dict(stored_dicts)` rebuilds LangChain message objects, and `messages.reverse()` restores chronological order (`[HumanMessage, AIMessage]`).
+6. **Send restored history to the LLM (Cell 16).** Appends `HumanMessage(content="What is my name?")` and calls `llm.invoke(messages)`. The model answers `"Your name is Kartik."` using only what came back from Redis.
+
 ### Five things to carry forward
 
 1. One copy cannot carry real traffic. Run many copies behind a load balancer.

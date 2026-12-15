@@ -195,6 +195,142 @@ Expected count: `7 messages: system -> human -> ai -> human -> ai -> human -> ai
 
 This cell is empty.
 
+## Walk through `redis_demo.ipynb`
+
+This notebook moves the conversation list out of Python memory and into Redis. It shows the full round trip: turn LangChain messages into JSON text, push them into a Redis list, read them back out, reverse the order, and send the restored history to the model.
+
+| Stage | Cells | What happens |
+| --- | --- | --- |
+| Connect | 0–4 | Load `.env`, connect to Redis with `decode_responses=True`, test with `ping()`, create `llm`. |
+| Serialise & write | 5–9 | Build `HumanMessage` + `AIMessage`, convert to JSON strings, clear old data, push with `LPUSH`. |
+| Read & rebuild | 11–15 | Read all items with `LRANGE 0 -1`, parse JSON to dicts, rebuild LangChain messages, call `reverse()`. |
+| Memory check | 16 | Append `"What is my name?"` and call `llm.invoke(messages)` — the model recalls `"Kartik"`. |
+
+### Cells 0–1 — imports and `.env`
+
+```python
+import os
+import json
+from redis import Redis
+from langchain_openai import ChatOpenAI
+from langchain_core.messages import (
+    HumanMessage,
+    AIMessage,
+    message_to_dict,
+    messages_from_dict
+)
+from dotenv import load_dotenv
+load_dotenv(override=True)
+```
+
+- `json` converts Python dicts to JSON strings (`json.dumps`) and back (`json.loads`).
+- `Redis` is the Python client for Redis.
+- `message_to_dict` and `messages_from_dict` convert LangChain message objects to plain Python dictionaries and back.
+- `load_dotenv(override=True)` loads `OPEN_ROUTER_API_KEY` and `REDIS_URL` from `.env`, replacing any stale/empty values already sitting in the kernel's environment.
+- Cell 1 explicitly ensures both variables are present in `os.environ`.
+
+### Cells 2–3 — connect to Redis and verify
+
+```python
+redis_client = Redis.from_url(
+    os.environ["REDIS_URL"],
+    decode_responses=True
+)
+redis_client.ping()
+```
+
+- `Redis.from_url(...)` parses the connection string (`rediss://...` for TLS/Upstash, `redis://...` for local Redis).
+- `decode_responses=True` tells the client to return normal Python `str` values instead of raw `bytes` (`b'...'`), so `json.loads` can read them directly.
+- `redis_client.ping()` sends a health check and returns `True` when the connection works.
+
+### Cell 4 — create the chat model
+
+```python
+llm = ChatOpenAI(
+    model="google/gemini-3.8-flash",
+    api_key=os.environ["OPEN_ROUTER_API_KEY"],
+    base_url="https://openrouter.ai/api/v1",
+    temperature=0,
+    timeout=60,
+    max_retries=0,
+)
+```
+
+Same OpenRouter client as `history_list_demo.ipynb`, with `timeout=60` and `max_retries=0` so errors fail fast during testing.
+
+### Cells 5–7 — create messages and serialise to JSON
+
+```python
+human_message = HumanMessage(content="My name is Kartik.")
+ai_message = AIMessage(content="Hello Kartik.")
+
+human_json = json.dumps(message_to_dict(human_message))
+ai_json = json.dumps(message_to_dict(ai_message))
+```
+
+Redis stores text, not live Python objects. Each message goes through two steps before it can be stored:
+
+1. `message_to_dict(msg)` turns the LangChain object into a plain dictionary with `"type"` (`"human"` or `"ai"`) and `"data"` (`{"content": ..., ...}`).
+2. `json.dumps(...)` turns that dictionary into a JSON string that Redis can save.
+
+### Cells 8–9 — push messages into a Redis list
+
+```python
+redis_client.delete("user_id:session_id")
+
+redis_client.lpush("user_id:session_id", human_json)
+redis_client.lpush("user_id:session_id", ai_json)
+```
+
+- `delete("user_id:session_id")` clears the key so re-running the notebook starts with a clean list instead of duplicating messages.
+- `lpush` inserts each JSON string at the **head (left)** of the list.
+  - After pushing `human_json`: `[human_json]`
+  - After pushing `ai_json`: `[ai_json, human_json]`
+- Output is `2` (the new length of the Redis list).
+
+### Cells 11–12 — read the list back from Redis
+
+```python
+MESSAGES_KEY = "user_id:session_id"
+stored_json = redis_client.lrange(MESSAGES_KEY, 0, -1)
+```
+
+- Cell 11 inspects `redis_client`, showing the active connection (host, port, SSL).
+- `lrange(MESSAGES_KEY, 0, -1)` reads every item from index `0` (head) through `-1` (tail).
+- Notice the order in `stored_json`: `ai_json` is first and `human_json` is second, because `LPUSH` stored newest first.
+
+### Cells 13–14 — deserialise back into LangChain messages
+
+```python
+stored_dicts = [json.loads(item) for item in stored_json]
+messages = messages_from_dict(stored_dicts)
+```
+
+This reverses the write pipeline:
+
+1. `json.loads(item)` turns each JSON string back into a Python dict.
+2. `messages_from_dict(stored_dicts)` rebuilds real `AIMessage` and `HumanMessage` objects.
+
+At this point `messages` is still newest-first: `[AIMessage(...), HumanMessage(...)]`.
+
+### Cell 15 — reverse into chronological order
+
+```python
+messages.reverse()
+```
+
+Reversing puts the conversation back into the order it actually happened: `[HumanMessage("My name is Kartik."), AIMessage("Hello Kartik.")]`. Without this step, the model would read the answer before the question.
+
+### Cell 16 — continue the conversation
+
+```python
+messages.append(HumanMessage(content="What is my name?"))
+response = llm.invoke(messages)
+response.content
+```
+
+Appends a new question to the restored history and sends the whole list to `llm.invoke(messages)`. The model replies `'Your name is Kartik.'` even though those earlier turns were reconstructed from Redis — proving any server instance with the same `REDIS_URL` and key can pick up the conversation.
+
 ## What to look for
 
 **`history_list_demo.ipynb`**
