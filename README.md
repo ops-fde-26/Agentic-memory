@@ -1,6 +1,28 @@
 # Agentic-memory
 This repo will showcase different solution we can use for assigning and managing Agentic workflow memory solutions
 
+## Concepts we learned
+
+1. An LLM is stateless. It only reads the messages that arrive in the current call, so the app stores the conversation and sends the whole list again.
+2. That list grows by two messages every turn, the reply and then the next question. In one process it sits in a dictionary, one list per customer: `chat_history[user_id]`.
+3. One running copy cannot take sale-day traffic. Scaling out means many identical instances behind a load balancer. A customer is not tied to one copy.
+4. Each instance has its own dictionary. Asha's next message can land on a copy that has never seen her. A sticky session hides that split. It does not remove it.
+5. The user ID names the customer and never changes. The token proves who is asking and is new at every sign-in. The thread ID names one conversation.
+6. Redis is the shared store: one key, one list, reachable by every copy. A message is a Python object, so it is saved as JSON. `LPUSH` puts the newest item at the head, so the list is reversed before the model reads it.
+
+## What to use in production
+
+Store the conversation in **Redis**, not in the process. Every copy uses the same `REDIS_URL`. The servers stay stateless, so any instance can answer.
+
+Prove the caller with the token, then save the list under the **user ID and the thread ID together**.
+
+```text
+token_abc → user_42
+chat:user_42:thread_7:messages → [human, ai, human, ai]
+```
+
+Write JSON in and read JSON out. `LPUSH` keeps the newest messages at the front (so the latest `N` are always positions `0` to `N-1`), then `reverse()` puts them in chronological order before the model call. Do not mix `LPUSH` and `RPUSH` on the same key.
+
 Some Points to be kept in mind before planning to work with memory 
 1. LLMs are stateless - they are token generation machine and dont have memory.
 2. Why we cannot use conversation history as list? - Answer  - Memory is a list the app resends everytime , and it used to be list of dictonaryies ( why dictonary - beacuse it got different type of roles , ai message, human messanges, system messages)
@@ -146,3 +168,68 @@ chat:user_42:thread_7:messages → [human, ai, human, ai]
 ```
 
 A new sign-in can issue a new token and the chat is still there. Asha's other thread stays a separate list. Any instance can load that key and answer.
+
+## Part 3: Redis, the shared store
+
+The list leaves the process and lives in Redis. `day 1/memory-1-session-1/redis_demo.ipynb` is the walkthrough. In class the store is Upstash, and every copy uses the same `REDIS_URL`.
+
+### One key, one list
+
+<img src="images/fig-redis.png" alt="Redis holds one list per key" width="1046" style="max-width:100%;height:auto">
+
+The store has to be reachable by every copy, fast enough to read on every message, and simple: one key per chat, one list per key. Redis is an in-memory key-value store those copies share.
+
+```text
+hopscotch:chat:user_42:messages
+```
+
+The value is a list. The head is the left end. `LPUSH key value` adds at the head. `LRANGE key 0 -1` returns every item, starting at the head. The notebook's key is `user_id:session_id`.
+
+### A message is stored as JSON
+
+<img src="images/fig-json.png" alt="Redis stores text, so a message becomes JSON" width="1046" style="max-width:100%;height:auto">
+
+`HumanMessage(content="Show my cart")` is a Python object. Redis stores text, so the object is serialised to a JSON string. Reading the string back rebuilds the message.
+
+Write path in the notebook:
+
+```text
+Message → message_to_dict → json.dumps → LPUSH
+```
+
+Read path:
+
+```text
+LRANGE 0 -1 → json.loads → messages_from_dict → Messages
+```
+
+### Newest first, then reverse
+
+<img src="images/fig-order.png" alt="LPUSH keeps the newest message at the head" width="1046" style="max-width:100%;height:auto">
+
+`LPUSH` puts the newest message at the head. Push the question, then the reply, and `LRANGE` returns the reply first. Sent that way, the model reads the chat backwards.
+
+The notebook reads with `LRANGE`, calls `reverse()`, then builds the history.
+
+### Why `LPUSH`, not `RPUSH`
+
+<img src="images/fig-lpush.png" alt="Why LPUSH, not RPUSH" width="1046" style="max-width:100%;height:auto">
+
+1. **The history grows every turn.** Forty messages today becomes hundreds next month.
+2. **The model mainly needs the recent ones.** The latest few messages carry the active conversation.
+3. **Newest first keeps them at the front.** With `LPUSH`, the latest 5 messages are always at positions `0` to `4`, no matter how long the list gets:
+
+```text
+LRANGE key 0 4
+then reverse()
+```
+
+`RPUSH` appends to the tail instead, keeping natural chronological order and fetching the latest 5 with negative indices (`LRANGE key -5 -1`). Either convention works on its own, as long as you never mix `LPUSH` and `RPUSH` on the same key.
+
+### Five things to carry forward
+
+1. One copy cannot carry real traffic. Run many copies behind a load balancer.
+2. A dictionary lives inside one copy. Pinning a customer to that copy does not fix it. A shared store does. The servers stay stateless.
+3. The user ID names the customer. The token proves who is asking.
+4. Prove with the token. Store by the user ID, and add the thread ID when one customer has many chats.
+5. Redis stores text: JSON in, JSON out. `LPUSH` stores newest first, so reverse before the model reads.
