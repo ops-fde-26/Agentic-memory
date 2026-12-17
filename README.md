@@ -1,6 +1,6 @@
 # Agentic-memory
 
-A hands-on learning guide and project repository exploring how to design, scale, and manage **memory for agentic AI workflows** — moving from single-process Python lists to multi-instance stateless agents backed by shared Redis.
+A hands-on learning guide and project repository exploring how to design, scale, and manage **memory for agentic AI workflows** — moving from single-process Python lists, to multi-instance stateless agents backed by shared Redis, to LangGraph checkpoints that save, replay and expire every step.
 
 ---
 
@@ -48,17 +48,28 @@ Progress and verification for every day: **[docs/STATUS.md](docs/STATUS.md)**.
    - `HASH` (`hopscotch:cart:{user}`) — per-parent shopping cart (`HINCRBY`, `HGETALL`, 7-day `EXPIRE`)
 5. **Memory wraps the agent loop.** In LangGraph, `load_memory` runs before the `agent ⇄ tools` loop and `save_memory` runs after it, reading `user_id` and `thread_id` strictly from `config` (never from the model).
 6. **Use the right store for the job.** Start with **PostgreSQL** as the durable system of record (accounts, orders, full history) and add **Redis** for recent chat windows, expiring tokens, carts, caching, and rate limits.
+7. **Let the framework checkpoint the state.** Compiling the graph with a checkpointer (`RedisSaver` on Redis 8) saves the whole state — tool calls included — after every step, keyed by `thread_id`. The hand-written memory nodes go away, and each request sends only the new question.
+8. **Checkpoints are debuggable and expire.** `get_state` / `get_state_history` show exactly which step introduced a wrong value; replay (`invoke(None, past_config)`) and fork (`update_state`) branch from before it. `ttl` with `refresh_on_read` expires idle threads after 7 days. The backend (`InMemorySaver`, `SqliteSaver`, `RedisSaver`, `PostgresSaver`) is a per-client choice inside `make_checkpointer()`.
 
 ## What to use in production
 
 Keep backend copies **stateless**. Authenticate every request via a Bearer token in Redis, derive `user_id` on the server, and scope every key by `user_id` (and `thread_id` for chats):
 
 ```text
+# Upstash (REDIS_URL)
 hopscotch:token:{token}                    → user_42                 (STRING, 1h TTL)
-hopscotch:chat:user_42:thread_7:messages   → [ai, human, ai, human]  (LIST, 7d idle TTL)
 hopscotch:user:user_42:threads             → {thread_7: ts, ...}     (ZSET, 7d idle TTL)
 hopscotch:cart:user_42                     → {JK-102|5-6Y: 1, ...}   (HASH, 7d idle TTL)
+
+# Day 2 conversation (replaced in Day 3)
+hopscotch:chat:user_42:thread_7:messages   → [ai, human, ai, human]  (LIST, 7d idle TTL)
+
+# Day 3 conversation — Redis Cloud, Redis 8 (CHECKPOINT_REDIS_URL), written by RedisSaver
+checkpoint:thread_7:__empty__:{checkpoint_id}   → full graph state per step  (JSON, 7d idle TTL)
+checkpoint_latest:thread_7:__empty__            → newest checkpoint key  (STRING, 7d idle TTL)
 ```
+
+Before invoking the graph, the API checks that `thread_id` is in the user's chat list (`ZSCORE`), because checkpoints are looked up by `thread_id` alone.
 
 ---
 
@@ -77,8 +88,8 @@ All full explanations, diagrams, code walkthroughs, verification outputs, and tr
 | **[Day 1 — Session Memory & Redis Basics](docs/day1-session-memory.md)** | Stateless LLMs, scaling out vs. sticky sessions, User ID / Token / Thread ID, JSON serialisation, `LPUSH` + `reverse()` vs. `RPUSH`, and `redis_demo.ipynb` walkthrough (12 diagrams). |
 | **[Day 2 — Storage Choices & Hopscotch Architecture](docs/day2-storage-and-architecture.md)** | Redis vs. PostgreSQL comparison, tiered memory architecture, sale-day two-store design, rate limiting & caching, Hopscotch design principles, request lifecycle, and given components (`config.py`, `tools.py`, `api.py`, `app.py`, `surge.py`). |
 | **[Day 2 — Hopscotch Build Guide (Steps 1–6)](docs/day2-hopscotch-build-guide.md)** | Step-by-step walkthrough of `auth.py`, `memory.py` (chat history & chat list), `graph.py` (LangGraph memory nodes), 3-terminal demo checklist, `surge.py` 10-parent concurrency test, troubleshooting, and version scope. |
-| **[Day 3 — From Hand-Written Memory to Checkpoints](docs/day3-checkpoints.md)** | Transition from manual `load_memory`/`save_memory` nodes to LangGraph's `RedisSaver` checkpointer on Redis Cloud (Redis 8), step-by-step state snapshots, ownership checks, and Memory 2 vs. Memory 3 comparison. |
-| **[Project Status & Verification Log](docs/STATUS.md)** | Live status tracker across Day 1, Day 2, verification results (`check_setup.py`, module tests, `surge.py 10`), local Windows setup notes, and next roadmap items. |
+| **[Day 3 — From Hand-Written Memory to Checkpoints](docs/day3-checkpoints.md)** | Memory 2 vs. Memory 3, how checkpoints work, Redis Cloud (Redis 8) setup, compiling with `RedisSaver`, reading a thread (`get_state`, `get_state_history`), replay and fork of a planted bug, TTL expiry, choosing a backend, and the wrap-up (10 diagrams). |
+| **[Project Status & Verification Log](docs/STATUS.md)** | Status tracker for Days 1–3, checklists and verification logs (`check_setup.py`, module tests, `surge.py 10`, checkpointer, replay/fork, TTL), local Windows setup notes, and roadmap. |
 
 ---
 

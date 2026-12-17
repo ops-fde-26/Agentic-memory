@@ -269,4 +269,4 @@ Carts holding only their owner's size: 10 of 10
 
 ---
 
-[← Back to README](../README.md)
+[← Back to README](../README.md) · [Next: Day 3 — Checkpoints →](day3-checkpoints.md)

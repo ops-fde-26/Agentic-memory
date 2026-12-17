@@ -1,6 +1,6 @@
 # Day 3 — From Hand-Written Memory to Checkpoints
 
-[← Back to README](../README.md) · [← Day 2 Build Guide](day2-hopscotch-build-guide.md) · [Project Status](STATUS.md)
+[← Back to README](../README.md) · [← Day 2 Build Guide](day2-hopscotch-build-guide.md) · [Project Code →](../day%203/hopscotch-memory-3-starter/README.md) · [Project Status](STATUS.md)
 
 ---
 
@@ -641,4 +641,4 @@ Only the conversation history moved.
 
 ---
 
-[← Back to README](../README.md)
+[← Back to README](../README.md) · [← Day 2 Build Guide](day2-hopscotch-build-guide.md) · [Project Status →](STATUS.md)

@@ -12,8 +12,8 @@ Last updated: **December 17, 2026**
 | :--- | :--- | :--- |
 | **Day 1 — Session Memory & Redis Basics** | Done & Verified | Notebooks run end-to-end against Upstash Redis; 12 original diagrams; walkthrough documented in [`docs/day1-session-memory.md`](day1-session-memory.md). |
 | **Day 2 — Hopscotch Shopping Assistant** | Done & Verified | Full stateless multi-copy FastAPI + LangGraph + Redis + Streamlit app verified; 12 original diagrams; architecture & build guide in `docs/`; `surge.py 10` passed **10/10**. |
-| **Day 3 — LangGraph Checkpoints (`RedisSaver`)** | Done | Starter in `day 3/hopscotch-memory-3-starter/` (venv `C:\Users\Owner\.venvs\hopscotch-day3`). Verified: `check_setup.py`, `memory3.check_redis` (Redis Cloud `8.8.0`, JSON + Search OK), `assistant.graph` (13 checkpoints), `seed_planted_bug` + `inspect_thread`, API `/login` `/threads` `/history` on `:8001`/`:8002` (foreign thread → 404), `replay_fork` (3 branches from step 0), `ttl_check` (~604,800 s, clock refreshed on read). All topics + wrap-up in [`docs/day3-checkpoints.md`](day3-checkpoints.md). |
-| **Repository Documentation & Structure** | Done | Root `README.md` streamlined to an executive overview linking out to modular `docs/`; pushed to [`ops-fde-26/Agentic-memory`](https://github.com/ops-fde-26/Agentic-memory). |
+| **Day 3 — LangGraph Checkpoints (`RedisSaver`)** | Done & Verified | Memory 3 on Redis Cloud (Redis 8): checkpointer compiled into the graph, thread inspection, replay/fork of a planted bug, and 7-day TTL all verified; 10 original diagrams; full guide in [`docs/day3-checkpoints.md`](day3-checkpoints.md). |
+| **Repository Documentation & Structure** | Done | Root `README.md` is an overview with a linked Day 1→3 learning path; details live in modular `docs/`; pushed to [`ops-fde-26/Agentic-memory`](https://github.com/ops-fde-26/Agentic-memory). |
 
 ---
 
@@ -60,9 +60,36 @@ Last updated: **December 17, 2026**
 
 ---
 
+## Day 3 — Checklist
+
+- [x] Cloned `hopscotch-memory-3-starter` into `day 3/hopscotch-memory-3-starter/` (single repo, no nested `.git`).
+- [x] Created a free Redis Cloud database (Redis 8, RedisJSON + RediSearch) for checkpoints.
+- [x] Configured `.env` with `OPENROUTER_API_KEY`, Upstash `REDIS_URL` (token, chat list, cart), `CHECKPOINT_REDIS_URL` (Redis Cloud) and `CHECKPOINT_TTL_MINUTES=10080` — gitignored.
+- [x] Created short-path virtual environment at `C:\Users\Owner\.venvs\hopscotch-day3` and installed `requirements.txt`.
+- [x] Confirmed the Memory 2 plumbing is gone: no `load_memory`/`save_memory` nodes, no `history_key`/`save_messages`/`load_history` in `memory.py`, no `WINDOW` in `config.py`.
+- [x] Verified checkpointer, thread inspection, API routes on both copies, replay/fork and TTL (log below).
+- [x] Created 10 original Day 3 diagrams in `images/` (`fig-day3-*.png`) plus the README learning path (`fig-learning-path.png`).
+- [x] Documented all topics and the Memory 2 vs Memory 3 wrap-up in [`docs/day3-checkpoints.md`](day3-checkpoints.md).
+
+---
+
+## Verification Log (Day 3)
+
+| Check / Command | Status | Observed Output |
+| :--- | :---: | :--- |
+| `python check_setup.py` | PASS | `1. Packages: OK`, `2. Redis: OK`, `3. Model: OK`, `All set.` |
+| `python -m memory3.check_redis` | PASS | `ping: True`, `version: 8.8.0`, `JSON: OK`, `Search: OK`. |
+| `PYTHONUTF8=1 python -m assistant.graph` | PASS | 3 turns on one thread; added `JK-102` (`5-6Y`) for `"Add the second one."`; `saved messages: 15` (`human 3, ai 5, tool 7`), `checkpoints in this thread: 13`. Guide shows 10 messages / 2 tool — tool-call count varies by run. |
+| `python -m memory3.seed_planted_bug` + `inspect_thread` | PASS | 6 checkpoints, all source `update`; wrong size `6-7Y` entered at step 1. |
+| API `/login`, `/threads`, `/history` on `:8001` / `:8002` | PASS | Sign-in opened the seeded chat; title = first question; panel `saved 6`, `tool_messages 1`, `checkpoints 6`; another user's thread → `404`. |
+| `python -m memory3.replay_fork <thread> user_42` | PASS | Three branches from step 0: original (`update`, 6-7Y), replay (`fork`, 5-6Y), fork (`update`, 5-6Y, now latest). |
+| `python -m memory3.ttl_check <thread>` | PASS | All 49 keys ≈ `604800 s`; keys written ~6 h earlier still ≈ `604799 s` because `refresh_on_read` restarted the clock. |
+
+---
+
 ## Local Environment Notes (Windows)
 
-- **Day 2 venv path (`WinError 206` workaround):** `streamlit==1.67.0` contains deeply nested asset paths that exceed Windows' 260-char MAX_PATH limit when placed inside `day 2/hopscotch-shopping-assistant-starter/.venv`. The Day 2 venv lives at `C:\Users\Owner\.venvs\hopscotch-day2`.
+- **Day 2 venv path (`WinError 206` workaround):** `streamlit==1.67.0` contains deeply nested asset paths that exceed Windows' 260-char MAX_PATH limit when placed inside `day 2/hopscotch-shopping-assistant-starter/.venv`. The Day 2 venv lives at `C:\Users\Owner\.venvs\hopscotch-day2` and the Day 3 venv at `C:\Users\Owner\.venvs\hopscotch-day3`.
 - **UTF-8 console output:** Set `PYTHONUTF8=1` when running CLI scripts (`assistant.graph`, `surge.py`) on Windows so the `₹` rupee symbol prints without `cp1252` `UnicodeEncodeError`.
 - **Secrets:** `.env` files remain local only and are excluded by `.gitignore`.
 
@@ -72,5 +99,5 @@ Last updated: **December 17, 2026**
 
 - [ ] **Short- and long-term memory:** trim history lists, enforce token-based windows instead of message counts, and persist user facts (e.g., child's size) across chats.
 - [ ] **Summarising:** condense older messages beyond the sliding window so earlier facts are not dropped.
-- [ ] **Persistence:** replace hand-written memory nodes with managed persistence/checkpointers and retain tool-call context.
-- [ ] **Atomic Redis updates:** batch `LPUSH` + `EXPIRE` inside a Redis pipeline/transaction for concurrent requests on the same thread.
+- [x] **Persistence:** replace hand-written memory nodes with managed persistence/checkpointers and retain tool-call context. *(Done in Day 3 with `RedisSaver`.)*
+- [ ] **Atomic Redis updates:** the conversation no longer uses `LPUSH` + `EXPIRE` (the checkpointer writes it since Day 3), but the cart's `HINCRBY` + `EXPIRE` are still separate calls — batch them in a pipeline.
