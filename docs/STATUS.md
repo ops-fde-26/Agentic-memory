@@ -2,7 +2,7 @@
 
 [← Back to README](../README.md)
 
-Last updated: **December 15, 2026**
+Last updated: **December 17, 2026**
 
 ---
 
@@ -12,8 +12,8 @@ Last updated: **December 15, 2026**
 | :--- | :--- | :--- |
 | **Day 1 — Session Memory & Redis Basics** | Done & Verified | Notebooks run end-to-end against Upstash Redis; 12 original diagrams; walkthrough documented in [`docs/day1-session-memory.md`](day1-session-memory.md). |
 | **Day 2 — Hopscotch Shopping Assistant** | Done & Verified | Full stateless multi-copy FastAPI + LangGraph + Redis + Streamlit app verified; 12 original diagrams; architecture & build guide in `docs/`; `surge.py 10` passed **10/10**. |
+| **Day 3 — LangGraph Checkpoints (`RedisSaver`)** | Done | Starter in `day 3/hopscotch-memory-3-starter/` (venv `C:\Users\Owner\.venvs\hopscotch-day3`). Verified: `check_setup.py`, `memory3.check_redis` (Redis Cloud `8.8.0`, JSON + Search OK), `assistant.graph` (13 checkpoints), `seed_planted_bug` + `inspect_thread`, API `/login` `/threads` `/history` on `:8001`/`:8002` (foreign thread → 404), `replay_fork` (3 branches from step 0), `ttl_check` (~604,800 s, clock refreshed on read). All topics + wrap-up in [`docs/day3-checkpoints.md`](day3-checkpoints.md). |
 | **Repository Documentation & Structure** | Done | Root `README.md` streamlined to an executive overview linking out to modular `docs/`; pushed to [`ops-fde-26/Agentic-memory`](https://github.com/ops-fde-26/Agentic-memory). |
-| **Day 3+ — Long-Term, Summarising & Persistence** | Planned | Next up from the [Scope of this version](day2-hopscotch-build-guide.md#scope-of-this-version) roadmap. |
 
 ---
 

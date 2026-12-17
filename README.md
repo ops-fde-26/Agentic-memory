@@ -4,6 +4,38 @@ A hands-on learning guide and project repository exploring how to design, scale,
 
 ---
 
+## Learning path
+
+<img src="images/fig-learning-path.png" alt="Learning path: Day 1 session memory, Day 2 Hopscotch on Redis, Day 3 checkpoints, and how the conversation store evolved" width="1046" style="max-width:100%;height:auto">
+
+Each topic links to its section in the guides. Read top to bottom: every day starts from the problem the day before left open.
+
+**[Day 1 — Session memory](docs/day1-session-memory.md)** · *Why does the bot forget, and where should history live?*
+1. [LLMs are stateless](docs/day1-session-memory.md#core-principles)
+2. [In-process dict breaks at scale](docs/day1-session-memory.md#part-1-why-in-process-memory-breaks-on-sale-day)
+3. [User ID · token · thread ID](docs/day1-session-memory.md#part-2-finding-ashas-history)
+4. [Redis `LIST`: `LPUSH` + `LRANGE`](docs/day1-session-memory.md#part-3-redis-the-shared-store)
+
+> ↓ *Next: one shared store works in a notebook — now build a real app with many stateless copies.*
+
+**[Day 2 — Hopscotch on Redis](docs/day2-storage-and-architecture.md)** · *How do many stateless copies share memory safely?*
+1. [Redis vs Postgres](docs/day2-storage-and-architecture.md#storage-choices-redis-or-postgresql), [tiered memory](docs/day2-storage-and-architecture.md#tiered-memory-architecture), [the Hopscotch project](docs/day2-storage-and-architecture.md#project-hopscotch-winter-sale-assistant)
+2. [Token `STRING`](docs/day2-hopscotch-build-guide.md#step-1--identity-the-token-assistantauthpy--string) · [chat list `ZSET`](docs/day2-hopscotch-build-guide.md#step-3--chat-list-assistantmemorypy-part-2--sorted-set)
+3. [Chat history `LIST`](docs/day2-hopscotch-build-guide.md#step-2--chat-history-assistantmemorypy-part-1--list) · cart `HASH` ([given `tools.py`](docs/day2-storage-and-architecture.md#given-components))
+4. [Hand-written `load_memory` / `save_memory` nodes](docs/day2-hopscotch-build-guide.md#step-4--the-graph-assistantgraphpy--langgraph) → [demo](docs/day2-hopscotch-build-guide.md#step-5--running-the-demo) → [surge test](docs/day2-hopscotch-build-guide.md#step-6--concurrency-test-surgepy)
+
+> ↓ *Next: memory code written by hand around the loop — let LangGraph save the whole state instead.*
+
+**[Day 3 — Checkpoints](docs/day3-checkpoints.md)** · *Can the framework save every step, and let us go back?*
+1. [Memory 2 vs Memory 3](docs/day3-checkpoints.md#what-changes-memory-2-vs-memory-3) · [checkpoints](docs/day3-checkpoints.md#checkpoints-what-they-are--how-they-work) · [`RedisSaver` on Redis Cloud 8](docs/day3-checkpoints.md#redis-cloud-for-hopscotch-memory3check_redispy--given) · [compile with a checkpointer](docs/day3-checkpoints.md#compile-with-a-checkpointer-checkpointerpy--graphpy--apipy)
+2. [`get_state` · `get_state_history`](docs/day3-checkpoints.md#reading-a-thread-memory3inspect_threadpy--apipy--apppy)
+3. [Replay & fork a wrong step](docs/day3-checkpoints.md#replay-and-fork-memory3replay_forkpy)
+4. [TTL expiry](docs/day3-checkpoints.md#expiry-assistantcheckpointerpy) · [choosing a backend](docs/day3-checkpoints.md#choosing-a-backend) · [wrap-up](docs/day3-checkpoints.md#wrap-up-what-changed-and-what-stayed)
+
+Progress and verification for every day: **[docs/STATUS.md](docs/STATUS.md)**.
+
+---
+
 ## Concepts we learned
 
 1. **LLMs are stateless.** The model only reads messages sent in the current call, so the app must store conversation history and resend it on every turn.
@@ -45,6 +77,7 @@ All full explanations, diagrams, code walkthroughs, verification outputs, and tr
 | **[Day 1 — Session Memory & Redis Basics](docs/day1-session-memory.md)** | Stateless LLMs, scaling out vs. sticky sessions, User ID / Token / Thread ID, JSON serialisation, `LPUSH` + `reverse()` vs. `RPUSH`, and `redis_demo.ipynb` walkthrough (12 diagrams). |
 | **[Day 2 — Storage Choices & Hopscotch Architecture](docs/day2-storage-and-architecture.md)** | Redis vs. PostgreSQL comparison, tiered memory architecture, sale-day two-store design, rate limiting & caching, Hopscotch design principles, request lifecycle, and given components (`config.py`, `tools.py`, `api.py`, `app.py`, `surge.py`). |
 | **[Day 2 — Hopscotch Build Guide (Steps 1–6)](docs/day2-hopscotch-build-guide.md)** | Step-by-step walkthrough of `auth.py`, `memory.py` (chat history & chat list), `graph.py` (LangGraph memory nodes), 3-terminal demo checklist, `surge.py` 10-parent concurrency test, troubleshooting, and version scope. |
+| **[Day 3 — From Hand-Written Memory to Checkpoints](docs/day3-checkpoints.md)** | Transition from manual `load_memory`/`save_memory` nodes to LangGraph's `RedisSaver` checkpointer on Redis Cloud (Redis 8), step-by-step state snapshots, ownership checks, and Memory 2 vs. Memory 3 comparison. |
 | **[Project Status & Verification Log](docs/STATUS.md)** | Live status tracker across Day 1, Day 2, verification results (`check_setup.py`, module tests, `surge.py 10`), local Windows setup notes, and next roadmap items. |
 
 ---
@@ -55,3 +88,4 @@ All full explanations, diagrams, code walkthroughs, verification outputs, and tr
 | :--- | :--- |
 | [`day 1/memory-1-session-1/`](day%201/memory-1-session-1/README.md) | Day 1 Jupyter notebooks (`history_list_demo.ipynb` and `redis_demo.ipynb`) demonstrating in-process list memory vs. shared Redis list memory. |
 | [`day 2/hopscotch-shopping-assistant-starter/`](day%202/hopscotch-shopping-assistant-starter/README.md) | Day 2 Hopscotch winter sale assistant — stateless FastAPI copies (`:8001`, `:8002`), LangGraph agent with Redis memory, Streamlit client (`app.py`), and 10-user load test (`surge.py`). |
+| [`day 3/hopscotch-memory-3-starter/`](day%203/hopscotch-memory-3-starter/README.md) | Day 3 Hopscotch Memory 3 — LangGraph `RedisSaver` checkpointer on Redis Cloud (Redis 8), thread inspection, replay/fork, and TTL expiry. |
