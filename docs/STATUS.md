@@ -13,7 +13,7 @@ Last updated: **December 17, 2026**
 | **Day 1 — Session Memory & Redis Basics** | Done & Verified | Notebooks run end-to-end against Upstash Redis; 12 original diagrams; walkthrough documented in [`docs/day1-session-memory.md`](day1-session-memory.md). |
 | **Day 2 — Hopscotch Shopping Assistant** | Done & Verified | Full stateless multi-copy FastAPI + LangGraph + Redis + Streamlit app verified; 12 original diagrams; architecture & build guide in `docs/`; `surge.py 10` passed **10/10**. |
 | **Day 3 — LangGraph Checkpoints (`RedisSaver`)** | Done & Verified | Memory 3 on Redis Cloud (Redis 8): checkpointer compiled into the graph, thread inspection, replay/fork of a planted bug, and 7-day TTL all verified; 10 original diagrams; full guide in [`docs/day3-checkpoints.md`](day3-checkpoints.md). |
-| **Repository Documentation & Structure** | Done | Root `README.md` is an overview with a linked Day 1→3 learning path; details live in modular `docs/`; pushed to [`ops-fde-26/Agentic-memory`](https://github.com/ops-fde-26/Agentic-memory). |
+| **Repository Documentation & Structure** | Done | Root `README.md` is an overview with a linked Day 1→3 learning path; details live in modular `docs/`; `scripts/check_docs.py` checks links, anchors, images and staged secrets before every push; pushed to [`ops-fde-26/Agentic-memory`](https://github.com/ops-fde-26/Agentic-memory). |
 
 ---
 

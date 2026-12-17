@@ -1,0 +1,39 @@
+---
+description: Before every commit/push, align all documents and run the docs check; commit as Pushpender only
+alwaysApply: true
+---
+
+# Before every push: align the documents
+
+Only push when the user says "push it". Before pushing, always do all of this:
+
+## 1. Content alignment (manual)
+
+When a day or topic changes, update every place that describes it:
+
+- `README.md`: intro sentence, **Learning path** list (and `images/fig-learning-path.png` if a day/topic is added), **Concepts we learned**, production key layout, guides table rows, runnable projects table.
+- `docs/STATUS.md`: summary row, that day's checklist and verification log (real observed output, not guide output), Windows notes, roadmap ticks. Update "Last updated".
+- Guide navigation: each `docs/day*.md` links back to the README and the previous guide, and forward to the next one.
+- Counts and facts must match the files: diagram counts (`images/fig-day<N>-*.png`), commands, key names, Redis types. Check the code or Redis rather than guessing.
+
+## 2. Mechanical check (must print 0 problems)
+
+```bash
+python scripts/check_docs.py
+```
+
+It fails on broken links/anchors/images, unused images, leftover `images/_*.html` or `$` files, and staged `.env` / `.venv` / `__pycache__`. Fix every problem, then re-run.
+
+## 3. Commit and push
+
+- Never commit `.env` or `.venv/`.
+- No Cursor agent in commits: no `Co-authored-by` trailer. Commit with plumbing as the user:
+
+```bash
+TREE=$(git write-tree) && PARENT=$(git rev-parse HEAD) && \
+C=$(GIT_AUTHOR_NAME="Pushpender" GIT_AUTHOR_EMAIL="pushpenders0801@gmail.com" \
+    GIT_COMMITTER_NAME="Pushpender" GIT_COMMITTER_EMAIL="pushpenders0801@gmail.com" \
+    git commit-tree "$TREE" -p "$PARENT" -m "<message>") && git reset --soft "$C" && git push origin HEAD
+```
+
+In the summary to the user, say what was realigned and that the check printed 0 problems.
