@@ -2,7 +2,7 @@
 
 [← Back to README](../README.md)
 
-Last updated: **December 17, 2026**
+Last updated: **December 18, 2026**
 
 ---
 
@@ -13,7 +13,8 @@ Last updated: **December 17, 2026**
 | **Day 1 — Session Memory & Redis Basics** | Done & Verified | Notebooks run end-to-end against Upstash Redis; 12 original diagrams; walkthrough documented in [`docs/day1-session-memory.md`](day1-session-memory.md). |
 | **Day 2 — Hopscotch Shopping Assistant** | Done & Verified | Full stateless multi-copy FastAPI + LangGraph + Redis + Streamlit app verified; 12 original diagrams; architecture & build guide in `docs/`; `surge.py 10` passed **10/10**. |
 | **Day 3 — LangGraph Checkpoints (`RedisSaver`)** | Done & Verified | Memory 3 on Redis Cloud (Redis 8): checkpointer compiled into the graph, thread inspection, replay/fork of a planted bug, and 7-day TTL all verified; 10 original diagrams; full guide in [`docs/day3-checkpoints.md`](day3-checkpoints.md). |
-| **Repository Documentation & Structure** | Done | Root `README.md` is an overview with a linked Day 1→3 learning path; details live in modular `docs/`; `scripts/check_docs.py` checks links, anchors, images and staged secrets before every push; pushed to [`ops-fde-26/Agentic-memory`](https://github.com/ops-fde-26/Agentic-memory). |
+| **Day 4 — Trim, summary, and what is sent** | Done & Verified | `none` / `trim` / `summary` on one 12-turn chat: 25,567 / 23,452 / 20,889 input tokens. Summary kept 4-5Y and ₹1,500 in notes. 10 diagrams in [`docs/day4-saved-vs-sent.md`](day4-saved-vs-sent.md). |
+| **Repository Documentation & Structure** | Done | Root `README.md` is an overview with a linked Day 1→4 learning path; details live in modular `docs/`; `scripts/check_docs.py` checks links, anchors, images and staged secrets before every push; pushed to [`ops-fde-26/Agentic-memory`](https://github.com/ops-fde-26/Agentic-memory). |
 
 ---
 
@@ -68,7 +69,7 @@ Last updated: **December 17, 2026**
 - [x] Created short-path virtual environment at `C:\Users\Owner\.venvs\hopscotch-day3` and installed `requirements.txt`.
 - [x] Confirmed the Memory 2 plumbing is gone: no `load_memory`/`save_memory` nodes, no `history_key`/`save_messages`/`load_history` in `memory.py`, no `WINDOW` in `config.py`.
 - [x] Verified checkpointer, thread inspection, API routes on both copies, replay/fork and TTL (log below).
-- [x] Created 10 original Day 3 diagrams in `images/` (`fig-day3-*.png`) plus the README learning path (`fig-learning-path.png`).
+- [x] Created 10 original Day 3 diagrams in `images/` (`fig-day3-*.png`). The README learning path is `fig-learning-path-4.png`.
 - [x] Documented all topics and the Memory 2 vs Memory 3 wrap-up in [`docs/day3-checkpoints.md`](day3-checkpoints.md).
 
 ---
@@ -87,9 +88,32 @@ Last updated: **December 17, 2026**
 
 ---
 
+## Day 4 — Checklist
+
+- [x] Cloned `hopscotch-memory-4-starter` into `day 4/hopscotch-memory-4-starter/` (single repo, no nested `.git`).
+- [x] Created short-path virtual environment at `C:\Users\Owner\.venvs\hopscotch-day4` and installed `requirements.txt`.
+- [x] Configured `.env` from Day 3 plus `MEMORY_STRATEGY=summary`, `MAX_CONTEXT_TOKENS=1500`, `SUMMARY_AFTER=12`, `KEEP_LAST=6` — gitignored.
+- [x] Confirmed the class code is already in this clone: `trim_for_model`, `cut_point`, `summarise`, the `summary` state key and the three routes in `after_agent`.
+- [x] Verified setup, Redis Cloud, and the 12-turn comparison (log below).
+- [x] Created 10 original Day 4 diagrams in `images/` (`fig-day4-*.png`).
+- [x] Documented topics 1–7 and the wrap-up in [`docs/day4-saved-vs-sent.md`](day4-saved-vs-sent.md).
+- [ ] `python -m memory4.show_summary <thread_id>` needs a demo chat of more than 8 turns. `measure.py` uses an in-memory checkpointer, so it leaves no thread to inspect.
+
+---
+
+## Verification Log (Day 4)
+
+| Check / Command | Status | Observed Output |
+| :--- | :---: | :--- |
+| `python check_setup.py` | PASS | Packages, Redis, Model OK, and `Checkpointer: RedisSaver`. |
+| `python -m memory3.check_redis` | PASS | `ping: True`, `version: 8.8.0`, `JSON: OK`, `Search: OK`. |
+| `PYTHONUTF8=1 python -m memory4.measure` | PASS | 12 turns, about 2 min. Totals: `none` 25,567 tokens / 41 saved, `trim` 23,452 / 41, `summary` 20,889 / 10. All three answered 4-5Y and ₹1,500. Summary notes held `JK-101`, `SW-201`, `TH-301`. |
+
+---
+
 ## Local Environment Notes (Windows)
 
-- **Day 2 venv path (`WinError 206` workaround):** `streamlit==1.67.0` contains deeply nested asset paths that exceed Windows' 260-char MAX_PATH limit when placed inside `day 2/hopscotch-shopping-assistant-starter/.venv`. The Day 2 venv lives at `C:\Users\Owner\.venvs\hopscotch-day2` and the Day 3 venv at `C:\Users\Owner\.venvs\hopscotch-day3`.
+- **Day 2 venv path (`WinError 206` workaround):** `streamlit==1.67.0` contains deeply nested asset paths that exceed Windows' 260-char MAX_PATH limit when placed inside `day 2/hopscotch-shopping-assistant-starter/.venv`. The Day 2 venv lives at `C:\Users\Owner\.venvs\hopscotch-day2`, the Day 3 venv at `C:\Users\Owner\.venvs\hopscotch-day3`, and the Day 4 venv at `C:\Users\Owner\.venvs\hopscotch-day4`.
 - **UTF-8 console output:** Set `PYTHONUTF8=1` when running CLI scripts (`assistant.graph`, `surge.py`) on Windows so the `₹` rupee symbol prints without `cp1252` `UnicodeEncodeError`.
 - **Secrets:** `.env` files remain local only and are excluded by `.gitignore`.
 
@@ -97,7 +121,7 @@ Last updated: **December 17, 2026**
 
 ## Next Up (Roadmap)
 
-- [ ] **Short- and long-term memory:** trim history lists, enforce token-based windows instead of message counts, and persist user facts (e.g., child's size) across chats.
-- [ ] **Summarising:** condense older messages beyond the sliding window so earlier facts are not dropped.
+- [ ] **Long-term memory across chats:** a per-user store (a child's size, a budget) that a new thread can read. Designed in Day 4, built in Memory 5. Trimming to a token budget is done.
+- [x] **Summarising:** fold older messages into a running summary so earlier facts are not dropped. *(Done in Day 4. On the 12-turn run the summary strategy used 20,889 input tokens against 25,567 for the whole thread.)*
 - [x] **Persistence:** replace hand-written memory nodes with managed persistence/checkpointers and retain tool-call context. *(Done in Day 3 with `RedisSaver`.)*
 - [ ] **Atomic Redis updates:** the conversation no longer uses `LPUSH` + `EXPIRE` (the checkpointer writes it since Day 3), but the cart's `HINCRBY` + `EXPIRE` are still separate calls — batch them in a pipeline.

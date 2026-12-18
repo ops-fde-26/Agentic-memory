@@ -641,4 +641,4 @@ Only the conversation history moved.
 
 ---
 
-[← Back to README](../README.md) · [← Day 2 Build Guide](day2-hopscotch-build-guide.md) · [Project Status →](STATUS.md)
+[← Back to README](../README.md) · [← Day 2 Build Guide](day2-hopscotch-build-guide.md) · [Next: Day 4 — From What Is Saved to What Is Sent →](day4-saved-vs-sent.md)

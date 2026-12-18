@@ -1,12 +1,12 @@
 # Agentic-memory
 
-A hands-on learning guide and project repository exploring how to design, scale, and manage **memory for agentic AI workflows** — moving from single-process Python lists, to multi-instance stateless agents backed by shared Redis, to LangGraph checkpoints that save, replay and expire every step.
+A hands-on learning guide and project repository exploring how to design, scale, and manage **memory for agentic AI workflows** — from a Python list in one process, to shared Redis across many copies, to checkpoints that save every step, to a request that sends only a summary and the newest messages that fit.
 
 ---
 
 ## Learning path
 
-<img src="images/fig-learning-path.png" alt="Learning path: Day 1 session memory, Day 2 Hopscotch on Redis, Day 3 checkpoints, and how the conversation store evolved" width="1046" style="max-width:100%;height:auto">
+<img src="images/fig-learning-path-4.png" alt="Learning path: Day 1 session memory, Day 2 Hopscotch on Redis, Day 3 checkpoints, Day 4 trim and summary" width="1046" style="max-width:100%;height:auto">
 
 Each topic links to its section in the guides. Read top to bottom: every day starts from the problem the day before left open.
 
@@ -32,6 +32,14 @@ Each topic links to its section in the guides. Read top to bottom: every day sta
 3. [Replay & fork a wrong step](docs/day3-checkpoints.md#replay-and-fork-memory3replay_forkpy)
 4. [TTL expiry](docs/day3-checkpoints.md#expiry-assistantcheckpointerpy) · [choosing a backend](docs/day3-checkpoints.md#choosing-a-backend) · [wrap-up](docs/day3-checkpoints.md#wrap-up-what-changed-and-what-stayed)
 
+> ↓ *Next: the checkpointer sends the whole thread — decide what the model actually needs to see.*
+
+**[Day 4 — What is sent](docs/day4-saved-vs-sent.md)** · *Of everything saved, what should the model see?*
+1. [Token cost grows with the turns](docs/day4-saved-vs-sent.md#topic-1--token-cost-saved-vs-sent-memory4measurepy)
+2. [Trim to a token budget](docs/day4-saved-vs-sent.md#topic-2--trimming-with-a-token-budget-contextpy--graphpy--configpy)
+3. [Summarise the older messages](docs/day4-saved-vs-sent.md#topic-3--summarising-contextpy--graphpy--promptspy--configpy)
+4. [Compare the three strategies](docs/day4-saved-vs-sent.md#topic-5--comparing-the-three-strategies-memory4measurepy--show_summarypy--apipy--apppy) · [long-term memory, per user](docs/day4-saved-vs-sent.md#topic-6--long-term-memory) · [wrap-up](docs/day4-saved-vs-sent.md#wrap-up-what-changed-and-what-stayed)
+
 Progress and verification for every day: **[docs/STATUS.md](docs/STATUS.md)**.
 
 ---
@@ -50,6 +58,8 @@ Progress and verification for every day: **[docs/STATUS.md](docs/STATUS.md)**.
 6. **Use the right store for the job.** Start with **PostgreSQL** as the durable system of record (accounts, orders, full history) and add **Redis** for recent chat windows, expiring tokens, carts, caching, and rate limits.
 7. **Let the framework checkpoint the state.** Compiling the graph with a checkpointer (`RedisSaver` on Redis 8) saves the whole state — tool calls included — after every step, keyed by `thread_id`. The hand-written memory nodes go away, and each request sends only the new question.
 8. **Checkpoints are debuggable and expire.** `get_state` / `get_state_history` show exactly which step introduced a wrong value; replay (`invoke(None, past_config)`) and fork (`update_state`) branch from before it. `ttl` with `refresh_on_read` expires idle threads after 7 days. The backend (`InMemorySaver`, `SqliteSaver`, `RedisSaver`, `PostgresSaver`) is a per-client choice inside `make_checkpointer()`.
+9. **Saving and sending are two decisions.** `trim` sends only the newest messages that fit `MAX_CONTEXT_TOKENS` (1,500) and leaves the checkpoint whole. `summary` also folds older messages into a `summary` key and deletes them with `RemoveMessage`, and only after a final answer, cutting back to a human message. `MEMORY_STRATEGY` switches `none`, `trim` and `summary` with no new packages.
+10. **Short-term memory is one thread. Long-term memory is per user.** A new chat starts empty. Facts that should survive (a child's size, a budget) belong in a store any of that user's threads can read. The store is designed in Day 4 and built in Memory 5.
 
 ## What to use in production
 
@@ -65,9 +75,11 @@ hopscotch:cart:user_42                     → {JK-102|5-6Y: 1, ...}   (HASH, 7d
 hopscotch:chat:user_42:thread_7:messages   → [ai, human, ai, human]  (LIST, 7d idle TTL)
 
 # Day 3 conversation — Redis Cloud, Redis 8 (CHECKPOINT_REDIS_URL), written by RedisSaver
-checkpoint:thread_7:__empty__:{checkpoint_id}   → full graph state per step  (JSON, 7d idle TTL)
+checkpoint:thread_7:__empty__:{checkpoint_id}   → messages, and from Day 4 a summary  (JSON, 7d idle TTL)
 checkpoint_latest:thread_7:__empty__            → newest checkpoint key  (STRING, 7d idle TTL)
 ```
+
+Trimming does not add a key: it only changes the list passed to the model. Summarising writes the notes into the checkpoint's `summary` field and drops the older messages from the new checkpoint. Older checkpoints still hold the full thread until the 7-day TTL.
 
 Before invoking the graph, the API checks that `thread_id` is in the user's chat list (`ZSCORE`), because checkpoints are looked up by `thread_id` alone.
 
@@ -89,7 +101,8 @@ All full explanations, diagrams, code walkthroughs, verification outputs, and tr
 | **[Day 2 — Storage Choices & Hopscotch Architecture](docs/day2-storage-and-architecture.md)** | Redis vs. PostgreSQL comparison, tiered memory architecture, sale-day two-store design, rate limiting & caching, Hopscotch design principles, request lifecycle, and given components (`config.py`, `tools.py`, `api.py`, `app.py`, `surge.py`). |
 | **[Day 2 — Hopscotch Build Guide (Steps 1–6)](docs/day2-hopscotch-build-guide.md)** | Step-by-step walkthrough of `auth.py`, `memory.py` (chat history & chat list), `graph.py` (LangGraph memory nodes), 3-terminal demo checklist, `surge.py` 10-parent concurrency test, troubleshooting, and version scope. |
 | **[Day 3 — From Hand-Written Memory to Checkpoints](docs/day3-checkpoints.md)** | Memory 2 vs. Memory 3, how checkpoints work, Redis Cloud (Redis 8) setup, compiling with `RedisSaver`, reading a thread (`get_state`, `get_state_history`), replay and fork of a planted bug, TTL expiry, choosing a backend, and the wrap-up (10 diagrams). |
-| **[Project Status & Verification Log](docs/STATUS.md)** | Status tracker for Days 1–3, checklists and verification logs (`check_setup.py`, module tests, `surge.py 10`, checkpointer, replay/fork, TTL), local Windows setup notes, and roadmap. |
+| **[Day 4 — From What Is Saved to What Is Sent](docs/day4-saved-vs-sent.md)** | Token cost, trimming to 1,500 tokens, a running summary, the route after the agent, a measured 12-turn comparison of `none` / `trim` / `summary`, long-term memory, and the design discussion (10 diagrams). |
+| **[Project Status & Verification Log](docs/STATUS.md)** | Status tracker for Days 1–4, checklists and verification logs, local Windows setup notes, and roadmap. |
 
 ---
 
@@ -100,3 +113,4 @@ All full explanations, diagrams, code walkthroughs, verification outputs, and tr
 | [`day 1/memory-1-session-1/`](day%201/memory-1-session-1/README.md) | Day 1 Jupyter notebooks (`history_list_demo.ipynb` and `redis_demo.ipynb`) demonstrating in-process list memory vs. shared Redis list memory. |
 | [`day 2/hopscotch-shopping-assistant-starter/`](day%202/hopscotch-shopping-assistant-starter/README.md) | Day 2 Hopscotch winter sale assistant — stateless FastAPI copies (`:8001`, `:8002`), LangGraph agent with Redis memory, Streamlit client (`app.py`), and 10-user load test (`surge.py`). |
 | [`day 3/hopscotch-memory-3-starter/`](day%203/hopscotch-memory-3-starter/README.md) | Day 3 Hopscotch Memory 3 — LangGraph `RedisSaver` checkpointer on Redis Cloud (Redis 8), thread inspection, replay/fork, and TTL expiry. |
+| [`day 4/hopscotch-memory-4-starter/`](day%204/hopscotch-memory-4-starter/README.md) | Day 4 Hopscotch Memory 4 — `none`, `trim` and `summary` on the same checkpointer, `memory4/measure.py`, and a running summary in the demo. |
