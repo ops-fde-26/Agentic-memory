@@ -1,12 +1,12 @@
 # Agentic-memory
 
-A hands-on learning guide and project repository exploring how to design, scale, and manage **memory for agentic AI workflows** — from a Python list in one process, to shared Redis across many copies, to checkpoints that save every step, to a request that sends only a summary and the newest messages that fit.
+A hands-on learning guide and project repository exploring how to design, scale, and manage **memory for agentic AI workflows** — from a Python list in one process, to shared Redis across many copies, to checkpoints that save every step, to a request that sends only a summary and the newest messages that fit, to a Postgres store that remembers the parent in every new chat.
 
 ---
 
 ## Learning path
 
-<img src="images/fig-learning-path-4.png" alt="Learning path: Day 1 session memory, Day 2 Hopscotch on Redis, Day 3 checkpoints, Day 4 trim and summary" width="1046" style="max-width:100%;height:auto">
+<img src="images/fig-learning-path-5.png" alt="Learning path: Day 1 session memory, Day 2 Hopscotch on Redis, Day 3 checkpoints, Day 4 trim and summary, Day 5 Postgres store" width="1046" style="max-width:100%;height:auto">
 
 Each topic links to its section in the guides. Read top to bottom: every day starts from the problem the day before left open.
 
@@ -40,6 +40,14 @@ Each topic links to its section in the guides. Read top to bottom: every day sta
 3. [Summarise the older messages](docs/day4-saved-vs-sent.md#topic-3--summarising-contextpy--graphpy--promptspy--configpy)
 4. [Compare the three strategies](docs/day4-saved-vs-sent.md#topic-5--comparing-the-three-strategies-memory4measurepy--show_summarypy--apipy--apppy) · [long-term memory, per user](docs/day4-saved-vs-sent.md#topic-6--long-term-memory) · [wrap-up](docs/day4-saved-vs-sent.md#wrap-up-what-changed-and-what-stayed)
 
+> ↓ *Next: the checkpointer remembers one chat — give the assistant a store that remembers the parent.*
+
+**[Day 5 — Postgres and the store](docs/day5-postgres-and-store.md)** · *How can a brand-new chat already know the parent's child and budget?*
+1. [Postgres next to Redis](docs/day5-postgres-and-store.md#topic-1--postgres-next-to-redis) · [one pool per copy](docs/day5-postgres-and-store.md#topic-2--one-pool-per-copy)
+2. [The store: namespace, key, value](docs/day5-postgres-and-store.md#topic-3--the-store) · [writing and reading memories](docs/day5-postgres-and-store.md#topic-4--writing-and-reading-memories)
+3. [Rules that keep memory safe](docs/day5-postgres-and-store.md#topic-5--rules-that-keep-memory-safe) · [catalogue and orders](docs/day5-postgres-and-store.md#topic-6--the-catalogue-and-orders)
+4. [Checkpoints in Postgres](docs/day5-postgres-and-store.md#topic-7--checkpoints-in-postgres) · [five layers](docs/day5-postgres-and-store.md#close--the-memory-picture) · [the 20-memory limit](docs/day5-postgres-and-store.md#children-first-breaks-past-20-memories) · [interview questions](docs/day5-postgres-and-store.md#fde-interview-questions) · [wrap-up](docs/day5-postgres-and-store.md#wrap-up-what-changed-and-what-stayed)
+
 Progress and verification for every day: **[docs/STATUS.md](docs/STATUS.md)**.
 
 ---
@@ -60,6 +68,7 @@ Progress and verification for every day: **[docs/STATUS.md](docs/STATUS.md)**.
 8. **Checkpoints are debuggable and expire.** `get_state` / `get_state_history` show exactly which step introduced a wrong value; replay (`invoke(None, past_config)`) and fork (`update_state`) branch from before it. `ttl` with `refresh_on_read` expires idle threads after 7 days. The backend (`InMemorySaver`, `SqliteSaver`, `RedisSaver`, `PostgresSaver`) is a per-client choice inside `make_checkpointer()`.
 9. **Saving and sending are two decisions.** `trim` sends only the newest messages that fit `MAX_CONTEXT_TOKENS` (1,500) and leaves the checkpoint whole. `summary` also folds older messages into a `summary` key and deletes them with `RemoveMessage`, and only after a final answer, cutting back to a human message. `MEMORY_STRATEGY` switches `none`, `trim` and `summary` with no new packages.
 10. **Short-term memory is one thread. Long-term memory is per user.** A new chat starts empty. Facts that should survive (a child's size, a budget) belong in a store any of that user's threads can read. The store is designed in Day 4 and built in Memory 5.
+11. **Redis keeps what is recent. Postgres keeps what must last.** Upstash still holds the token, chat list and cart. Redis Cloud still holds checkpoints by default. Postgres holds the catalogue, the orders and the `PostgresStore`. The agent writes memories with `remember_child` and `remember_preference`, and reads them on every model call. The user ID comes from the token, never from the model.
 
 ## What to use in production
 
@@ -77,9 +86,14 @@ hopscotch:chat:user_42:thread_7:messages   → [ai, human, ai, human]  (LIST, 7d
 # Day 3 conversation — Redis Cloud, Redis 8 (CHECKPOINT_REDIS_URL), written by RedisSaver
 checkpoint:thread_7:__empty__:{checkpoint_id}   → messages, and from Day 4 a summary  (JSON, 7d idle TTL)
 checkpoint_latest:thread_7:__empty__            → newest checkpoint key  (STRING, 7d idle TTL)
+
+# Day 5 — Postgres (DATABASE_URL)
+products                                         → sku, name, category, price, sizes
+orders / order_items                             → one order and its lines, written in one transaction
+store                                            → prefix user_42.children, key aarav, JSON value
 ```
 
-Trimming does not add a key: it only changes the list passed to the model. Summarising writes the notes into the checkpoint's `summary` field and drops the older messages from the new checkpoint. Older checkpoints still hold the full thread until the 7-day TTL.
+Trimming does not add a key: it only changes the list passed to the model. Summarising writes the notes into the checkpoint's `summary` field and drops the older messages from the new checkpoint. Older checkpoints still hold the full thread until the 7-day TTL. From Day 5 the model also receives the parent's store lines, after the system prompt and before the summary. `CHECKPOINT_BACKEND=postgres` moves checkpoints into Postgres tables; Redis stays the default.
 
 Before invoking the graph, the API checks that `thread_id` is in the user's chat list (`ZSCORE`), because checkpoints are looked up by `thread_id` alone.
 
@@ -102,7 +116,8 @@ All full explanations, diagrams, code walkthroughs, verification outputs, and tr
 | **[Day 2 — Hopscotch Build Guide (Steps 1–6)](docs/day2-hopscotch-build-guide.md)** | Step-by-step walkthrough of `auth.py`, `memory.py` (chat history & chat list), `graph.py` (LangGraph memory nodes), 3-terminal demo checklist, `surge.py` 10-parent concurrency test, troubleshooting, and version scope. |
 | **[Day 3 — From Hand-Written Memory to Checkpoints](docs/day3-checkpoints.md)** | Memory 2 vs. Memory 3, how checkpoints work, Redis Cloud (Redis 8) setup, compiling with `RedisSaver`, reading a thread (`get_state`, `get_state_history`), replay and fork of a planted bug, TTL expiry, choosing a backend, and the wrap-up (10 diagrams). |
 | **[Day 4 — From What Is Saved to What Is Sent](docs/day4-saved-vs-sent.md)** | Token cost, trimming to 1,500 tokens, a running summary, the route after the agent, a measured 12-turn comparison of `none` / `trim` / `summary`, long-term memory, and the design discussion (10 diagrams). |
-| **[Project Status & Verification Log](docs/STATUS.md)** | Status tracker for Days 1–4, checklists and verification logs, local Windows setup notes, and roadmap. |
+| **[Day 5 — From One Chat to the Parent](docs/day5-postgres-and-store.md)** | Postgres next to Redis, one pool per copy, the store, memory tools, safety rules, catalogue and orders, checkpoints in Postgres, the five-layer picture, the 20-memory limit bug, and FDE interview questions (14 diagrams). |
+| **[Project Status & Verification Log](docs/STATUS.md)** | Status tracker for Days 1–5, checklists and verification logs, local Windows setup notes, and roadmap. |
 
 ---
 
@@ -114,3 +129,4 @@ All full explanations, diagrams, code walkthroughs, verification outputs, and tr
 | [`day 2/hopscotch-shopping-assistant-starter/`](day%202/hopscotch-shopping-assistant-starter/README.md) | Day 2 Hopscotch winter sale assistant — stateless FastAPI copies (`:8001`, `:8002`), LangGraph agent with Redis memory, Streamlit client (`app.py`), and 10-user load test (`surge.py`). |
 | [`day 3/hopscotch-memory-3-starter/`](day%203/hopscotch-memory-3-starter/README.md) | Day 3 Hopscotch Memory 3 — LangGraph `RedisSaver` checkpointer on Redis Cloud (Redis 8), thread inspection, replay/fork, and TTL expiry. |
 | [`day 4/hopscotch-memory-4-starter/`](day%204/hopscotch-memory-4-starter/README.md) | Day 4 Hopscotch Memory 4 — `none`, `trim` and `summary` on the same checkpointer, `memory4/measure.py`, and a running summary in the demo. |
+| [`day 5/hopscotch-memory-5-starter/`](day%205/hopscotch-memory-5-starter/README.md) | Day 5 Hopscotch Memory 5 — Postgres catalogue, orders and `PostgresStore`, memory tools, and an optional `PostgresSaver`. |

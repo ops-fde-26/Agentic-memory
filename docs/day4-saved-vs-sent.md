@@ -1,6 +1,6 @@
 # Day 4 — From What Is Saved to What Is Sent
 
-[← Back to README](../README.md) · [← Day 3 Checkpoints](day3-checkpoints.md) · [Project Code →](../day%204/hopscotch-memory-4-starter/README.md) · [Project Status](STATUS.md)
+[← Back to README](../README.md) · [← Day 3 Checkpoints](day3-checkpoints.md) · [Day 5 Postgres and the store →](day5-postgres-and-store.md) · [Project Code](../day%204/hopscotch-memory-4-starter/README.md) · [Project Status](STATUS.md)
 
 *Hopscotch winter sale assistant: trimming, summarising and long-term memory.* The focus of Day 4 is **cost**: the model is paid per token, and today it reads far more than it needs.
 
@@ -550,4 +550,4 @@ Sources: [LangGraph memory overview](https://docs.langchain.com/oss/python/langg
 
 ---
 
-[← Back to README](../README.md) · [← Day 3 Checkpoints](day3-checkpoints.md) · [Project Status →](STATUS.md)
+[← Back to README](../README.md) · [← Day 3 Checkpoints](day3-checkpoints.md) · [Day 5 Postgres and the store →](day5-postgres-and-store.md) · [Project Status](STATUS.md)
