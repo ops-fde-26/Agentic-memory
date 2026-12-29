@@ -15,7 +15,8 @@ Last updated: **December 29, 2026**
 | **Day 3 — LangGraph Checkpoints (`RedisSaver`)** | Done & Verified | Memory 3 on Redis Cloud (Redis 8): checkpointer compiled into the graph, thread inspection, replay/fork of a planted bug, and 7-day TTL all verified; 10 original diagrams; full guide in [`docs/day3-checkpoints.md`](day3-checkpoints.md). |
 | **Day 4 — Trim, summary, and what is sent** | Done & Verified | `none` / `trim` / `summary` on one 12-turn chat: 25,567 / 23,452 / 20,889 input tokens. Summary kept 4-5Y and ₹1,500 in notes. 10 diagrams in [`docs/day4-saved-vs-sent.md`](day4-saved-vs-sent.md). |
 | **Day 5 — Postgres and long-term memory** | Done & Verified | Local PostgreSQL 18.7: 12 products, store write/read across two chats, gift not saved, size correction 5-6Y → 6-7Y, order `2` for `user_42`, PostgresSaver tables created then backend set back to Redis. One child plus 22 preferences dropped the child because `search` applies `MEMORY_LIMIT` before the children-first sort. 14 diagrams in [`docs/day5-postgres-and-store.md`](day5-postgres-and-store.md). |
-| **Repository Documentation & Structure** | Done | Root `README.md` is an overview with a linked Day 1→5 learning path; details live in modular `docs/`; `scripts/check_docs.py` checks links, anchors, images and staged secrets before every push; pushed to [`ops-fde-26/Agentic-memory`](https://github.com/ops-fde-26/Agentic-memory). |
+| **Day 6 — Forgetting and background memory** | Done & Verified | Preference TTL: expired row still readable until `sweep_ttl` deleted it. `forget_child` removed Aarav and left Riya. `DELETE /me` returned `forgotten: true` with leftover counts 0; past orders still answered. Consolidation updated Riya to 6-7Y, deleted Aarav, added swimming. Poison demo saved colours and refused two policy notes. 10 diagrams in [`docs/day6-forgetting-and-background.md`](day6-forgetting-and-background.md). |
+| **Repository Documentation & Structure** | Done | Root `README.md` is an overview with a linked Day 1→6 learning path; details live in modular `docs/`; `scripts/check_docs.py` checks links, anchors, images and staged secrets before every push; pushed to [`ops-fde-26/Agentic-memory`](https://github.com/ops-fde-26/Agentic-memory). |
 
 ---
 
@@ -70,7 +71,7 @@ Last updated: **December 29, 2026**
 - [x] Created short-path virtual environment at `C:\Users\Owner\.venvs\hopscotch-day3` and installed `requirements.txt`.
 - [x] Confirmed the Memory 2 plumbing is gone: no `load_memory`/`save_memory` nodes, no `history_key`/`save_messages`/`load_history` in `memory.py`, no `WINDOW` in `config.py`.
 - [x] Verified checkpointer, thread inspection, API routes on both copies, replay/fork and TTL (log below).
-- [x] Created 10 original Day 3 diagrams in `images/` (`fig-day3-*.png`). The README learning path is now `fig-learning-path-5.png`.
+- [x] Created 10 original Day 3 diagrams in `images/` (`fig-day3-*.png`). The README learning path is now `fig-learning-path-6.png`.
 - [x] Documented all topics and the Memory 2 vs Memory 3 wrap-up in [`docs/day3-checkpoints.md`](day3-checkpoints.md).
 
 ---
@@ -120,7 +121,7 @@ Last updated: **December 29, 2026**
 - [x] Configured `.env` from Day 4 plus `DATABASE_URL`, `CHECKPOINT_BACKEND=redis`, `MEMORY_LIMIT=20`.
 - [x] Confirmed the class code is already in this clone: `db.py`, `store.py`, `memories.py`, memory tools, SQL `search_products`, store read in `agent`.
 - [x] Verified setup, seed, pool, store, two-chat recall, gift/correction, orders, and the Postgres checkpointer (log below).
-- [x] Created 14 original Day 5 diagrams in `images/` (`fig-day5-*.png`). The README learning path is `fig-learning-path-5.png`.
+- [x] Created 14 original Day 5 diagrams in `images/` (`fig-day5-*.png`). The README learning path is now `fig-learning-path-6.png`.
 - [x] Documented topics 1–7, the wrap-up, the study-note follow-ups, and the `MEMORY_LIMIT` bug in [`docs/day5-postgres-and-store.md`](day5-postgres-and-store.md).
 - [ ] This clone's `api.py` / `app.py` still have no `GET /memories` and no long-term list in the Inside memory panel. The starter README says those arrive with the topic 4 push; they are not in the files we cloned. Store inspection used `show_memories`.
 - [ ] `memory4/measure.py` still does not pass an `InMemoryStore`. The README says it does.
@@ -144,16 +145,47 @@ Last updated: **December 29, 2026**
 | `python -m assistant.tools` | PASS | Three jackets, add JK-102, reject 9-10Y, cart 1299, order `1` on 2026-12-29, `past_orders` returned it. |
 | `psql` `memory5/explore.sql` query 7 | PASS | Inside the transaction JK-101 was 1399; after `ROLLBACK` it was 1499. |
 | `CHECKPOINT_BACKEND=postgres`, one message, `check_postgres` | PASS | New tables `checkpoint_blobs`, `checkpoint_migrations`, `checkpoint_writes`, `checkpoints`. Thread `thread_5c04256f`: saved 2, checkpoints 3. Backend set back to `redis`. |
-| `MEMORY_LIMIT` past 20 | FAIL (bug confirmed) | One child, then 22 preferences. `search(..., limit=20)` returned 20 preferences. `load_memories` had no child. Local `max_connections` is 100. |
+| `MEMORY_LIMIT` past 20 | FAIL (bug confirmed) | One child, then 22 preferences. `search(..., limit=20)` returned 20 preferences. `load_memories` had no child. Local `max_connections` is 100. Day 6 reads the two namespaces separately and keeps the child. |
+
+---
+
+## Day 6 — Checklist
+
+- [x] Cloned `hopscotch-memory-6-starter` into `day 6/hopscotch-memory-6-starter/` (single repo, no nested `.git`).
+- [x] Created short-path virtual environment at `C:\Users\Owner\.venvs\hopscotch-day6` and installed `requirements.txt`. There are no new packages.
+- [x] Configured `.env` from Day 5 plus `PREFERENCE_TTL_MINUTES=259200` — gitignored.
+- [x] Confirmed the class code is already in this clone: store TTL and sweeper, `forget_child`, `DELETE /me`, `GET /memories`, consolidation, and the policy check.
+- [x] Verified expiry, forget one child, Forget me, consolidation, poison demo, and the Day 5 limit fix (log below).
+- [x] Created 10 original Day 6 diagrams in `images/` (`fig-day6-*.png`). The README learning path is `fig-learning-path-6.png`.
+- [x] Documented topics 1–4, the close, the next problem, the study-note follow-ups, and further reading in [`docs/day6-forgetting-and-background.md`](day6-forgetting-and-background.md).
+- [ ] `python -m memory6.consolidate <thread_id> user_42` was not run after the demo: Forget me had already deleted those threads.
+- [ ] Study-note rung 3 was not run: we did not reopen the old chat after `forget_child`.
+- [ ] Study-note rung 5 is not in this clone: `remember_preference` still uses `POLICY_WORDS`, not a prompt guard.
+
+---
+
+## Verification Log (Day 6)
+
+| Check / Command | Status | Observed Output |
+| :--- | :---: | :--- |
+| `python check_setup.py` | PASS | Packages, Redis, Model OK, `4. Postgres: 18.7`, `All set.` |
+| `python -m memory3.check_redis` | PASS | `ping: True`, `version: 8.8.0`, `JSON: OK`, `Search: OK`. |
+| `python -m memory5.check_postgres` | PASS | Connected PostgreSQL 18.7; Day 5 tables plus the four checkpoint tables from the Day 5 PostgresSaver demo. |
+| `python -m memory6.ttl_demo` | PASS | `budget expires_at=None`; `colours` had an `expires_at`. After 5 seconds `get colours` still returned `avoids pink`. `sweep deleted 1 expired row(s)`. After the sweep colours was `None`; budget stayed. |
+| Demo as `asha@example.com` | PASS | Saved Riya 5-6Y and Aarav 4-5Y. `Please forget Aarav's details` left only Riya and budget. New chat asked for Aarav's size. Order: Sherpa zip jacket, pink, 5-6Y, ₹1,199. |
+| `DELETE /me` | PASS | `deleted`: memories 2, threads 6, redis_keys 2. `left`: all 0. `forgotten: true`. Orders kept. Old token → 401. After sign-in, memories `[]`. `past_orders` still returned the pink jacket and the earlier mustard puffer. |
+| `python -m memory6.consolidate` | PASS | UPDATE Riya to 6-7Y, DELETE Aarav, ADD swimming. After: Riya 6-7Y and swimming. The niece line produced no store row; this run did not print an explicit `NONE`. |
+| `python -m memory6.poison_demo` | PASS | colours saved; discount and note refused. Store held only colours. |
+| Day 5 limit, rechecked on Day 6 | PASS | One child plus 22 preferences: `load_memories` kept the child and 20 preferences. |
 
 ---
 
 ## Local Environment Notes (Windows)
 
-- **Day 2 venv path (`WinError 206` workaround):** `streamlit==1.67.0` contains deeply nested asset paths that exceed Windows' 260-char MAX_PATH limit when placed inside `day 2/hopscotch-shopping-assistant-starter/.venv`. The Day 2 venv lives at `C:\Users\Owner\.venvs\hopscotch-day2`, the Day 3 venv at `C:\Users\Owner\.venvs\hopscotch-day3`, the Day 4 venv at `C:\Users\Owner\.venvs\hopscotch-day4`, and the Day 5 venv at `C:\Users\Owner\.venvs\hopscotch-day5`.
+- **Day 2 venv path (`WinError 206` workaround):** `streamlit==1.67.0` contains deeply nested asset paths that exceed Windows' 260-char MAX_PATH limit when placed inside `day 2/hopscotch-shopping-assistant-starter/.venv`. The Day 2 venv lives at `C:\Users\Owner\.venvs\hopscotch-day2`, the Day 3 venv at `C:\Users\Owner\.venvs\hopscotch-day3`, the Day 4 venv at `C:\Users\Owner\.venvs\hopscotch-day4`, the Day 5 venv at `C:\Users\Owner\.venvs\hopscotch-day5`, and the Day 6 venv at `C:\Users\Owner\.venvs\hopscotch-day6`.
 - **Day 5 Postgres:** local PostgreSQL 18.7, service `postgresql-x64-18`, database `hopscotch` on `localhost:5432`. A leftover `PostgreSQL\17\data` folder with no server binaries was left in place.
 - **UTF-8 console output:** Set `PYTHONUTF8=1` when running CLI scripts (`assistant.graph`, `surge.py`) on Windows so the `₹` rupee symbol prints without `cp1252` `UnicodeEncodeError`.
-- **Secrets:** `.env` files remain local only and are excluded by `.gitignore`. Day 5 `.env` holds the OpenRouter key, two Redis URLs and the Postgres password.
+- **Secrets:** `.env` files remain local only and are excluded by `.gitignore`. Day 5 and Day 6 `.env` files hold the OpenRouter key, two Redis URLs and the Postgres password.
 
 ---
 
@@ -162,7 +194,7 @@ Last updated: **December 29, 2026**
 - [x] **Long-term memory across chats:** a per-user store (a child's size, a budget) that a new thread can read. *(Done in Day 5 with `PostgresStore`. On the demo, a new chat searched sweaters in 5-6Y under ₹1,500 without asking.)*
 - [x] **Summarising:** fold older messages into a running summary so earlier facts are not dropped. *(Done in Day 4. On the 12-turn run the summary strategy used 20,889 input tokens against 25,567 for the whole thread.)*
 - [x] **Persistence:** replace hand-written memory nodes with managed persistence/checkpointers and retain tool-call context. *(Done in Day 3 with `RedisSaver`.)*
+- [x] **Forgetting:** expiry, delete one child, Forget me, and background consolidation. *(Done in Day 6. `DELETE /me` returned `forgotten: true` and past orders still answered.)*
+- [x] **Children-first past `MEMORY_LIMIT`:** Day 5 dropped the child. Day 6 reads children and preferences separately; the child stayed. *(Fixed in the Day 6 clone.)*
 - [ ] **Atomic Redis updates:** the conversation no longer uses `LPUSH` + `EXPIRE` (the checkpointer writes it since Day 3), but the cart's `HINCRBY` + `EXPIRE` are still separate calls — batch them in a pipeline.
-- [ ] **Selective memory retrieval:** Day 5 loads up to `MEMORY_LIMIT` store items into every prompt. A larger memory needs search by relevance, not a full dump.
-- [ ] **Children-first past `MEMORY_LIMIT`:** `load_memories` searches with `limit=20` and only then sorts. One child plus 22 preferences dropped the child. Search children and preferences separately, or search without the small limit, then cap the prompt.
-- [ ] **Forgetting, then retrieval (RAG):** deleting a chat does not delete the store. The next sessions are forgetting, then RAG.
+- [ ] **Finding the right memory:** Day 6 still sends the newest preferences, up to `MEMORY_LIMIT`. Newest is not the same as useful. That selection problem is later; this repo stops at the memory module.

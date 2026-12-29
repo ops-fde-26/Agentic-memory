@@ -1,6 +1,6 @@
 # Day 5 — From One Chat to the Parent
 
-[← Back to README](../README.md) · [← Day 4 Saved vs Sent](day4-saved-vs-sent.md) · [Project Code →](../day%205/hopscotch-memory-5-starter/README.md) · [Project Status](STATUS.md)
+[← Back to README](../README.md) · [← Day 4 Saved vs Sent](day4-saved-vs-sent.md) · [Day 6 Forgetting and background memory →](day6-forgetting-and-background.md) · [Project Code](../day%205/hopscotch-memory-5-starter/README.md) · [Project Status](STATUS.md)
 
 *Hopscotch winter sale assistant: Postgres and long-term memory.* Memory 3 saved every chat. Memory 4 kept every chat small. The checkpointer still finds state by `thread_id`, so it remembers **a chat, not a person**. A new chat is a new thread, its checkpoints are empty, and the assistant asks for the child's size again.
 
@@ -30,7 +30,7 @@ After this session you can give an agent a memory of the user that every new cha
 5. The model writes with 2 tools. The agent reads before every answer, at most 20 lines.
 6. What to save is the client's rule. Own child: yes. A niece's gift: no.
 
-Memories 1 to 4 built the thread and kept it small. Memory 5 adds the parent. Next: forgetting, then retrieval (RAG).
+Memories 1 to 4 built the thread and kept it small. Memory 5 adds the parent. Next: forgetting. Memory 6 closes the memory module.
 
 | Topic | What it covers |
 | :--- | :--- |
@@ -745,4 +745,4 @@ A parent's words reach every future call. Treat memories as facts, not instructi
 
 ---
 
-[← Back to README](../README.md) · [← Day 4 Saved vs Sent](day4-saved-vs-sent.md) · [Project Status →](STATUS.md)
+[← Back to README](../README.md) · [← Day 4 Saved vs Sent](day4-saved-vs-sent.md) · [Day 6 Forgetting and background memory →](day6-forgetting-and-background.md) · [Project Status](STATUS.md)
