@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agentic Memory — a picture guide</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 18mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", Arial, sans-serif; color: #1e2430; line-height: 1.5; font-size: 11.5pt; margin: 0; }
+  h1 { font-size: 26pt; margin: 0 0 8px; }
+  h2 { font-size: 18pt; margin: 0 0 10px; page-break-before: always; }
+  h3 { font-size: 13.5pt; margin: 18px 0 8px; }
+  p, li { margin: 0 0 8px; }
+  img { width: 100%; height: auto; margin: 8px 0 12px; }
+  .cover { page-break-after: always; padding-top: 40px; }
+  .muted { color: #5c6472; }
+  .card { background: #fff8f3; border: 1px solid #f0d7c8; border-radius: 10px; padding: 12px 14px; margin: 10px 0 14px; }
+  .remember { background: #eef5ff; border-left: 4px solid #3b6ea8; padding: 10px 12px; margin: 12px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 14px; font-size: 10.5pt; }
+  th, td { border: 1px solid #d7dbe3; padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { background: #f4f6fa; }
+  code { font-family: Consolas, monospace; font-size: 10pt; background: #f4f6fa; padding: 1px 4px; }
+  pre { background: #f4f6fa; padding: 10px; overflow: hidden; font-size: 9.5pt; }
+  .toc a { color: #1e2430; text-decoration: none; }
+  .small { font-size: 10pt; color: #5c6472; }
+</style>
+</head>
+<body>
+
+<section class="cover">
+  <p class="muted">A revision book from the work we did</p>
+  <h1>Agentic Memory</h1>
+  <p>How an assistant remembers one chat, remembers the person, and forgets on request.</p>
+  <p>Days 1–6 of the Hopscotch learning path, then Elf Desk, then what production systems do, then what is still open.</p>
+  <div class="card">
+    <strong>How to read this book</strong>
+    <p>Each chapter starts with a picture. Then a short explanation. Then one line to remember. You do not need the code to follow the ideas. Small code pieces appear only where they make the idea concrete.</p>
+  </div>
+  <p class="small">Written 30 December 2026. Facts come from the two project folders and from public docs of LangChain, OpenAI, Anthropic and Mem0.</p>
+</section>
+
+<h2>Contents</h2>
+<ol class="toc">
+  <li>Why memory exists</li>
+  <li>Three IDs: token, user, thread</li>
+  <li>Redis: fast shared working memory</li>
+  <li>Checkpoints: save every step of one chat</li>
+  <li>Saved is not the same as sent</li>
+  <li>The store: remember the person</li>
+  <li>Forgetting: expire, delete, tidy</li>
+  <li>Elf Desk puts it all together</li>
+  <li>What production systems do</li>
+  <li>What this work did not cover</li>
+  <li>Lines to remember</li>
+</ol>
+
+<h2>1. Why memory exists</h2>
+<p>A language model does not remember the last message by itself. It only reads what the app sends in this call. If the app sends nothing from the past, the model starts blank.</p>
+<img src="images/fig-memory.png" alt="Memory is a list the app sends again">
+<p>So conversation memory is a list. The app stores earlier messages and sends them again with every new question. Each turn adds the user line and the assistant line.</p>
+<img src="images/fig-scale.png" alt="In-process memory breaks when there are many copies">
+<p>A Python dict inside one process is not enough. Restart the server and the dict is gone. Start a second copy and each copy has its own dict. Sticky sessions only hide the split. Production keeps the backend copies empty and puts memory in a shared store.</p>
+<div class="remember"><strong>Remember:</strong> the model is stateless. The app is the memory.</div>
+
+<h2>2. Three IDs: token, user, thread</h2>
+<p>Three names do three jobs. Mixing them is the usual bug.</p>
+<table>
+  <tr><th>Name</th><th>Job</th><th>Lifetime</th></tr>
+  <tr><td><code>token</code></td><td>Proves who is asking on this request</td><td>Short. Elf Desk and Hopscotch use 1 hour.</td></tr>
+  <tr><td><code>user_id</code></td><td>Owns the chats, the cart or sack, and the long-term facts</td><td>Stays. A new sign-in still finds the same user.</td></tr>
+  <tr><td><code>thread_id</code></td><td>Isolates one chat from another</td><td>Lasts while that chat is kept.</td></tr>
+</table>
+<p>The model never chooses the user. The server reads the token, finds the user ID, and puts that ID in the run config. Tools and stores read it from there.</p>
+<div class="remember"><strong>Remember:</strong> token proves, user ID owns, thread ID separates chats.</div>
+
+<h2>3. Redis: fast shared working memory</h2>
+<p>Redis is the shared notebook every backend copy can read. It is fast, and keys can expire by themselves.</p>
+<img src="images/fig-hopscotch-architecture.png" alt="Hopscotch architecture with Redis">
+<table>
+  <tr><th>Redis type</th><th>Used for</th><th>Idea</th></tr>
+  <tr><td>STRING</td><td>Sign-in token</td><td>token → user ID, with a TTL</td></tr>
+  <tr><td>LIST</td><td>Day 2 chat history</td><td>push messages, read them back in order</td></tr>
+  <tr><td>ZSET</td><td>Chat list</td><td>score by last activity, newest first</td></tr>
+  <tr><td>HASH</td><td>Cart or sack</td><td>one field per item</td></tr>
+</table>
+<p>Postgres is the other half. Redis holds what is recent. Postgres holds what must last: catalogue, orders, and later the long-term store.</p>
+<div class="remember"><strong>Remember:</strong> Redis for recent shared work. Postgres for records that must survive.</div>
+
+<h2>4. Checkpoints: save every step of one chat</h2>
+<p>Day 2 wrote load and save by hand around the agent. Day 3 lets LangGraph save the whole state after every step. That saved state is a checkpoint. It includes tool calls, not only the final sentence.</p>
+<img src="images/fig-day3-checkpoints-concept.png" alt="Checkpoints save every step of a thread">
+<p>The key is the thread ID. A new chat is a new thread, so its checkpoints start empty. You can read a thread with <code>get_state</code>, look at earlier steps with <code>get_state_history</code>, replay, or fork from a past step.</p>
+<p>Checkpoints also expire when idle. Hopscotch and Elf Desk use 7 days, and a read restarts the clock. The unit on the checkpointer is minutes: 10080.</p>
+<div class="remember"><strong>Remember:</strong> a checkpoint remembers one chat. A new chat does not see the old chat by itself.</div>
+
+<h2>5. Saved is not the same as sent</h2>
+<p>If the app sends the whole saved thread every time, cost grows with every turn. Models also use facts at the start and end of a long prompt better than facts in the middle.</p>
+<img src="images/fig-day4-saved-vs-sent.png" alt="Saved thread versus what is sent">
+<h3>Trim</h3>
+<p>Trim changes only the list sent to the model. The saved thread stays whole. Elf Desk keeps the newest messages that fit 1,500 tokens, starting on a user message.</p>
+<img src="images/fig-day4-trim.png" alt="Trim the messages sent to the model">
+<h3>Summary</h3>
+<p>Summary also shrinks what is saved. Older messages become short notes. Then those messages are deleted from the thread. Elf Desk summarises after 12 messages and keeps the last 6 word for word.</p>
+<img src="images/fig-day4-summarise.png" alt="Summarise older messages and keep the last turns">
+<table>
+  <tr><th>Choice</th><th>Buys</th><th>Costs</th></tr>
+  <tr><td>Send everything</td><td>Nothing is dropped</td><td>Cost and distraction grow</td></tr>
+  <tr><td>Trim</td><td>Cheap, no extra model call</td><td>An older fact can fall out of the prompt</td></tr>
+  <tr><td>Summary</td><td>Keeps size and budget</td><td>Extra model call; notes can be wrong</td></tr>
+</table>
+<div class="remember"><strong>Remember:</strong> save the chat. Send only what this turn needs.</div>
+
+<h2>6. The store: remember the person</h2>
+<p>A checkpoint remembers a chat. A new chat is empty. Facts that should survive — a child’s size, Maya’s age, a budget — belong in a store any of that user’s chats can read.</p>
+<img src="images/fig-day5-one-chat-vs-parent.png" alt="One chat versus the parent store">
+<p>A memory is a namespace, a key, and a JSON value. Example: <code>("user_holly", "people")</code> and key <code>maya</code>. Writing the same key again replaces the old row. That is how “Maya turned 8” stays one person.</p>
+<img src="images/fig-day5-five-layers.png" alt="Five memory layers">
+<p>The five layers are: the context window, the thread, the summary, the store, and the business records. Orders live in the last layer. They are not memories.</p>
+<p>Reading has a trap. If you search the whole user with a limit, many newer preferences can hide a person. Day 5 hit that bug. Elf Desk searches people and preferences separately, then puts people first.</p>
+<img src="images/fig-day5-limit-bug.png" alt="A limit can drop a child behind many preferences">
+<p>The model writes with tools. The user ID still comes from the token. A note that reads like a shop rule is refused before it is saved.</p>
+<div class="remember"><strong>Remember:</strong> this chat remembers the conversation. Every chat remembers the person.</div>
+
+<h2>7. Forgetting: expire, delete, tidy</h2>
+<p>A store that only grows fills with stale facts. Day 6 adds three exits.</p>
+<img src="images/fig-day6-expire-delete-tidy.png" alt="Expire, delete, and tidy">
+<table>
+  <tr><th>Way out</th><th>Who decides</th><th>Example</th></tr>
+  <tr><td>Trim</td><td>The prompt budget</td><td>Old turns leave the sent list</td></tr>
+  <tr><td>Correct</td><td>The user</td><td>Maya is 8 now</td></tr>
+  <tr><td>Expire</td><td>Time</td><td>A preference unused for months</td></tr>
+  <tr><td>Delete one fact</td><td>The user</td><td>Forget Kabir</td></tr>
+  <tr><td>Forget me</td><td>The user, all layers</td><td>Clear chats and memories; keep orders</td></tr>
+</table>
+<p>A store TTL is in minutes. Redis deletes an expired key by itself. A Postgres row can stay readable until the sweeper runs. Expired is not the same as deleted.</p>
+<img src="images/fig-day6-forget-me.png" alt="Forget me clears every layer and reads back">
+<p>Forget me lists every place, deletes, then reads back. Success means leftover counts are 0. Orders stay because they are business records.</p>
+<img src="images/fig-day6-consolidation.png" alt="Background consolidation ADD UPDATE DELETE NONE">
+<p>Urgent facts are written during the chat, on the hot path. A background job can tidy later: ADD, UPDATE, DELETE, or NONE. The model proposes. Code checks the action.</p>
+<div class="remember"><strong>Remember:</strong> good memory can leave. Prove the leave with a read-back.</div>
+
+<h2>8. Elf Desk puts it all together</h2>
+<p>Elf Desk is the same memory picture, rebuilt as ten TODOs. Redis holds sign-in and the chat list. Redis 8 holds checkpoints. Postgres holds people, preferences, and orders.</p>
+<img src="images/memory-map.png" alt="Elf Desk memory map">
+<img src="images/fig-design-overview-user-flow.png" alt="Elf Desk user flow">
+<img src="images/fig-design-overview-detailed.png" alt="Elf Desk memory details">
+
+<h3>The eight steps</h3>
+<img src="images/fig-design-step-1-signin.png" alt="Step 1 sign in">
+<img src="images/fig-design-step-2-chat-list.png" alt="Step 2 chat list">
+<img src="images/fig-design-step-3-checkpoint.png" alt="Step 3 save this chat">
+<img src="images/fig-design-step-4-trim-summary.png" alt="Step 4 keep the prompt small">
+<img src="images/fig-design-step-5-store.png" alt="Step 5 remember across chats">
+<img src="images/fig-design-step-7-load-memories.png" alt="Step 7 load memories">
+<img src="images/fig-design-step-8-memory-tools.png" alt="Step 8 memory tools">
+<img src="images/fig-design-step-6-prompt-forget.png" alt="Step 6 prompt and Forget me">
+<img src="images/Elf_Desk_Agent_Graph.png" alt="Elf Desk agent graph">
+
+<h3>Elf Desk design choices</h3>
+<table>
+  <tr><th>Choice</th><th>Value</th><th>Why</th></tr>
+  <tr><td>Sign-in</td><td>3600 seconds</td><td>One evening of gift planning</td></tr>
+  <tr><td>Idle chat and checkpoint</td><td>7 days, matching units</td><td>The chat list never points at a missing checkpoint</td></tr>
+  <tr><td>Preference</td><td>129600 minutes, about 90 days</td><td>A season fades. Maya stays.</td></tr>
+  <tr><td>Context</td><td>1500 tokens, summarise after 12, keep 6</td><td>Room for prompt, memories, summary, and recent turns</td></tr>
+  <tr><td>Never save</td><td>Address, phone, payment, health, discount, shop rule</td><td>Those are not gift-list facts</td></tr>
+</table>
+<p>One 12-message run on 30 December 2026 passed every memory CODE check except the order: the model refused to add the dinosaur figure set, so the sack stayed empty. MODEL checks were 7/7. The memory pieces themselves passed their tests.</p>
+<div class="remember"><strong>Remember:</strong> Elf Desk is Days 1–6 in one gift planner.</div>
+
+<h2>9. What production systems do</h2>
+<p>Companies do not keep one magic memory. They split the same jobs we built, then add retrieval and review.</p>
+<img src="images/fig-day6-module.png" alt="Memories 1 to 6 on one page">
+
+<h3>LangGraph, the stack we used</h3>
+<p>LangChain’s memory docs split short-term and long-term memory. Short-term memory is the thread, saved by a checkpointer. Long-term memory is a store of JSON documents under a namespace, often the user ID. Writes happen on the hot path with a tool, or later in the background. Production uses a database-backed store, not the in-memory one.</p>
+
+<h3>ChatGPT</h3>
+<p>OpenAI describes two older pieces: saved memories, and reference to past chat history. Saved memories sit apart from the chat log. Deleting a chat does not always delete a saved memory. Since 2025–2026 OpenAI also describes “dreaming”: a background process that curates memory from many chats, so facts can stay fresher than a static list. Users can review a memory summary and delete what they do not want. Temporary Chat is the no-memory path.</p>
+
+<h3>Claude</h3>
+<p>Anthropic’s memory tool lets Claude read and write files under <code>/memories</code>. The app runs those file operations and must block path tricks such as <code>../</code>. Claude’s context docs also describe compaction: older turns become a summary so a long task can continue. Recent turns can stay word for word. Memory is what a new session can still know. Compaction only helps the current long chat.</p>
+
+<h3>Mem0</h3>
+<p>Mem0 sits between the app and the model. After a useful turn, <code>add</code> extracts facts. Before the next call, <code>search</code> returns memories for the prompt. Facts are scoped by user, agent, and run. Retrieval can mix meaning, keywords, entities, and time. That is the open Day 6 problem: which few saved facts belong in this prompt.</p>
+
+<h3>What these systems share</h3>
+<table>
+  <tr><th>Practice</th><th>Why production keeps it</th></tr>
+  <tr><td>Scope every read and write by user or org</td><td>One person’s notes must never reach another person’s prompt</td></tr>
+  <tr><td>Split thread memory from user memory</td><td>A new chat should not replay every old transcript</td></tr>
+  <tr><td>Keep the prompt small</td><td>Long context costs more and quality drops</td></tr>
+  <tr><td>Write urgent facts now; tidy later</td><td>The next message may need the fact; the user should not always wait</td></tr>
+  <tr><td>Treat memories as facts</td><td>A saved sentence must not become a hidden instruction</td></tr>
+  <tr><td>Let the user see and delete memory</td><td>Erasure has to be real, and provable</td></tr>
+  <tr><td>Expire or refresh stale facts</td><td>A year-old preference can be wrong</td></tr>
+</table>
+<div class="remember"><strong>Remember:</strong> production memory is keep, write, read, forget — plus a careful pick of what enters this prompt.</div>
+
+<h2>10. What this work did not cover</h2>
+<p>Days 1–6 and Elf Desk built the core. Day 6 already named the next problem.</p>
+<img src="images/fig-day6-which-facts.png" alt="200 facts saved, only 20 newest sent">
+<p>If a user has 200 preferences, sending the 20 newest can hide “avoids pink” from August, even though December boots still need it. Newest is not the same as useful. Sending all 200 buries the useful facts and costs more.</p>
+<img src="images/fig-day6-addons.png" alt="Six add-ons beyond the core">
+
+<h3>Not covered here, and worth doing next</h3>
+<ol>
+  <li><strong>Finding the right memory.</strong> Rank or search facts by the current question, not only by newest. This is semantic search, hybrid search, or a small memory ranker.</li>
+  <li><strong>Graph memory.</strong> Questions that join people and things: which of Riya’s friends have birthdays this month.</li>
+  <li><strong>Paging, as in MemGPT or Letta.</strong> An agent that runs for weeks moves memory in and out with tools.</li>
+  <li><strong>Stronger write guards.</strong> The word list is a first check. A later guard can flag hidden instructions. Also scrub phone numbers and addresses before save.</li>
+  <li><strong>Memory tests with numbers.</strong> Plant a fact, ask later, count how often it reached the prompt, beside tokens and latency.</li>
+  <li><strong>Shared memory for several agents.</strong> One store, a rule for who may write where.</li>
+  <li><strong>Self-updating instructions.</strong> Repeated corrections can propose a new system prompt. A person should approve each version.</li>
+  <li><strong>A proactive assistant.</strong> Memory can start the chat, a morning nudge, not only reply.</li>
+  <li><strong>Elf Desk scenario retry.</strong> The last 12-message run lost the order because the model did not add the gift. Another run can confirm checkout when the model calls the tool.</li>
+  <li><strong>Operational erasure.</strong> Backups, logs, and caches also hold personal data. Forget me in the app is the first proof, not the whole legal process.</li>
+</ol>
+<div class="remember"><strong>Remember:</strong> after keep, write, read, and forget, the next skill is choosing the few facts that fit this question.</div>
+
+<h2>11. Lines to remember</h2>
+<ol>
+  <li>The model is stateless. The app sends the past.</li>
+  <li>Token proves. User ID owns. Thread ID separates chats.</li>
+  <li>Redis holds recent shared work. Postgres holds what must last.</li>
+  <li>A checkpoint remembers one chat.</li>
+  <li>Save the whole thread. Send only what fits.</li>
+  <li>Trim changes the prompt. Summary also shrinks the saved chat.</li>
+  <li>The store remembers the person across chats.</li>
+  <li>People stay. Preferences can expire.</li>
+  <li>Search people and preferences apart, so a person is not hidden.</li>
+  <li>The user ID comes from the token, never from the model.</li>
+  <li>Memories are facts. Prices and rules come from tools.</li>
+  <li>Expire, delete, or Forget me. Then read back.</li>
+  <li>Orders stay.</li>
+  <li>Newest is not the same as useful.</li>
+</ol>
+<p class="small">Sources used for the production chapter: LangChain memory overview; OpenAI ChatGPT memory help and “Dreaming” note, June 2026; Anthropic memory tool and compaction docs; Mem0 “How Mem0 works”; Day 6 further-reading list including OWASP ASI06 and GDPR Article 17.</p>
+
+</body>
+</html>

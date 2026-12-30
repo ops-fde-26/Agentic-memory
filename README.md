@@ -57,6 +57,8 @@ Each topic links to its section in the guides. Read top to bottom: every day sta
 
 The memory module ends at Day 6.
 
+**[Picture book — Agentic Memory](docs/memory-book.md)** · *Revise Days 1–6, Elf Desk, production memory, and what is still open.* Open the **[PDF](docs/memory-book/Agentic-Memory-Guide.pdf)** and read it in order. Each chapter has a picture, a short explanation, and one line to remember.
+
 Progress and verification for every day: **[docs/STATUS.md](docs/STATUS.md)**.
 
 ---
@@ -128,7 +130,8 @@ All full explanations, diagrams, code walkthroughs, verification outputs, and tr
 | **[Day 4 — From What Is Saved to What Is Sent](docs/day4-saved-vs-sent.md)** | Token cost, trimming to 1,500 tokens, a running summary, the route after the agent, a measured 12-turn comparison of `none` / `trim` / `summary`, long-term memory, and the design discussion (10 diagrams). |
 | **[Day 5 — From One Chat to the Parent](docs/day5-postgres-and-store.md)** | Postgres next to Redis, one pool per copy, the store, memory tools, safety rules, catalogue and orders, checkpoints in Postgres, the five-layer picture, the 20-memory limit bug, and FDE interview questions (14 diagrams). |
 | **[Day 6 — From Remembering to Managing Memory](docs/day6-forgetting-and-background.md)** | Expiry and the sweeper, forget one child, Forget me, background consolidation, memory safety, the six-session picture, the leftover problem of which saved facts belong in this prompt, try-it rungs, three tickets, a glossary, and further reading (10 diagrams). |
-| **[Project Status & Verification Log](docs/STATUS.md)** | Status tracker for Days 1–6, checklists and verification logs, local Windows setup notes, and roadmap. |
+| **[Picture book — Agentic Memory](docs/memory-book.md)** | A 24-page PDF revision of Days 1–6 and Elf Desk: pictures, simple explanations, production notes, and the work still open. |
+| **[Project Status & Verification Log](docs/STATUS.md)** | Status tracker for Days 1–6, the picture book, checklists and verification logs, local Windows setup notes, and roadmap. |
 
 ---
 

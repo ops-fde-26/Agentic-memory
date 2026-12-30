@@ -1,6 +1,6 @@
 # Day 6 — From Remembering to Managing Memory
 
-[← Back to README](../README.md) · [← Day 5 Postgres and the store](day5-postgres-and-store.md) · [Project Code →](../day%206/hopscotch-memory-6-starter/README.md) · [Project Status](STATUS.md)
+[← Back to README](../README.md) · [← Day 5 Postgres and the store](day5-postgres-and-store.md) · [Picture book →](memory-book.md) · [Project Code →](../day%206/hopscotch-memory-6-starter/README.md) · [Project Status](STATUS.md)
 
 *Hopscotch winter sale assistant: forgetting and background memory.* Memories 1 to 5 built five layers: the context window, the thread, the summary, long-term memory in the store, and the records in Postgres. Every memory system makes four decisions: what to keep, when to write, what to read, and when to forget. The first three are built. The fourth is today's work.
 
@@ -480,4 +480,4 @@ On our run, rungs 1, 2 and 4 passed. We did not reopen the old chat for rung 3. 
 
 ---
 
-[← Back to README](../README.md) · [← Day 5 Postgres and the store](day5-postgres-and-store.md) · [Project Status →](STATUS.md)
+[← Back to README](../README.md) · [← Day 5 Postgres and the store](day5-postgres-and-store.md) · [Picture book →](memory-book.md) · [Project Status →](STATUS.md)

@@ -2,7 +2,7 @@
 
 [← Back to README](../README.md)
 
-Last updated: **December 29, 2026**
+Last updated: **December 30, 2026**
 
 ---
 
@@ -16,7 +16,8 @@ Last updated: **December 29, 2026**
 | **Day 4 — Trim, summary, and what is sent** | Done & Verified | `none` / `trim` / `summary` on one 12-turn chat: 25,567 / 23,452 / 20,889 input tokens. Summary kept 4-5Y and ₹1,500 in notes. 10 diagrams in [`docs/day4-saved-vs-sent.md`](day4-saved-vs-sent.md). |
 | **Day 5 — Postgres and long-term memory** | Done & Verified | Local PostgreSQL 18.7: 12 products, store write/read across two chats, gift not saved, size correction 5-6Y → 6-7Y, order `2` for `user_42`, PostgresSaver tables created then backend set back to Redis. One child plus 22 preferences dropped the child because `search` applies `MEMORY_LIMIT` before the children-first sort. 14 diagrams in [`docs/day5-postgres-and-store.md`](day5-postgres-and-store.md). |
 | **Day 6 — Forgetting and background memory** | Done & Verified | Preference TTL: expired row still readable until `sweep_ttl` deleted it. `forget_child` removed Aarav and left Riya. `DELETE /me` returned `forgotten: true` with leftover counts 0; past orders still answered. Consolidation updated Riya to 6-7Y, deleted Aarav, added swimming. Poison demo saved colours and refused two policy notes. 10 diagrams in [`docs/day6-forgetting-and-background.md`](day6-forgetting-and-background.md). |
-| **Repository Documentation & Structure** | Done | Root `README.md` is an overview with a linked Day 1→6 learning path; details live in modular `docs/`; `scripts/check_docs.py` checks links, anchors, images and staged secrets before every push; pushed to [`ops-fde-26/Agentic-memory`](https://github.com/ops-fde-26/Agentic-memory). |
+| **Picture book — Agentic Memory** | Done | 24-page PDF in [`docs/memory-book/Agentic-Memory-Guide.pdf`](memory-book/Agentic-Memory-Guide.pdf), with the HTML source and 29 pictures. Chapters cover Days 1–6, Elf Desk, production memory, and what is still open. All 24 PDF pages were rendered and checked. |
+| **Repository Documentation & Structure** | Done | Root `README.md` is an overview with a linked Day 1→6 learning path and the picture book; details live in modular `docs/`; `scripts/check_docs.py` checks links, anchors, images and staged secrets before every push; pushed to [`ops-fde-26/Agentic-memory`](https://github.com/ops-fde-26/Agentic-memory). |
 
 ---
 
@@ -161,6 +162,24 @@ Last updated: **December 29, 2026**
 - [ ] `python -m memory6.consolidate <thread_id> user_42` was not run after the demo: Forget me had already deleted those threads.
 - [ ] Study-note rung 3 was not run: we did not reopen the old chat after `forget_child`.
 - [ ] Study-note rung 5 is not in this clone: `remember_preference` still uses `POLICY_WORDS`, not a prompt guard.
+
+---
+
+## Picture book — Checklist
+
+- [x] Copied the revision book into [`docs/memory-book/`](memory-book/): `Agentic-Memory-Guide.pdf`, `index.html`, and 29 pictures.
+- [x] Linked the book from the README, this status file, and the Day 6 guide.
+- [x] Rendered all 24 PDF pages and checked that the pictures, tables, and remember-lines are on the pages.
+
+---
+
+## Verification Log (Picture book)
+
+| Check / Command | Status | Observed Output |
+| :--- | :---: | :--- |
+| PDF file | PASS | `docs/memory-book/Agentic-Memory-Guide.pdf`, 1,883,853 bytes, `%PDF-1.4`. |
+| Page and image count | PASS | 24 pages, 29 embedded images. |
+| Page render | PASS | All 24 pages rendered. Cover, contents, Days 1–6 pictures, Elf Desk steps, production notes, leftover work, and the 14 remember-lines were readable. |
 
 ---
 
